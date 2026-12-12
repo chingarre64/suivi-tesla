@@ -3,415 +3,845 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Suivi Model Y</title>
+  <title>Model Y — Télémétrie & Conso</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
   <style>
     :root {
-      --bg: #0f172a;
-      --card: #1e293b;
-      --card-light: #334155;
-      --text: #f8fafc;
-      --muted: #94a3b8;
-      --blue: #38bdf8;
-      --green: #4ade80;
-      --amber: #fbbf24;
-      --red: #f87171;
-      --border: #334155;
+      --bg: #090a0f;
+      --surface: rgba(20, 23, 31, 0.88);
+      --surface-solid: #14171f;
+      --surface-2: #1e222d;
+      --text: #f3f4f6;
+      --muted: #8e95a5;
+      --red: #e82127;
+      --blue: #3b82f6;
+      --green: #10b981;
+      --amber: #f59e0b;
+      --border: rgba(255, 255, 255, 0.08);
     }
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
-    body { background: var(--bg); color: var(--text); padding: 14px; padding-bottom: 60px; max-width: 600px; margin: 0 auto; }
-    
-    header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; }
-    header h1 { font-size: 1.25rem; font-weight: 700; display: flex; align-items: center; gap: 8px; }
-    .badge-status { font-size: 0.72rem; padding: 3px 8px; border-radius: 99px; background: var(--card-light); color: var(--blue); }
-    .badge-status.live { color: var(--green); }
+    body {
+      background-color: var(--bg);
+      color: var(--text);
+      padding: 14px 14px 85px 14px;
+      max-width: 640px;
+      margin: 0 auto;
+      min-height: 100vh;
+      position: relative;
+      overflow-x: hidden;
+    }
 
-    .btn-icon { background: var(--card); border: 1px solid var(--border); color: var(--text); padding: 8px 12px; border-radius: 10px; font-size: 0.85rem; cursor: pointer; }
-    
-    /* Cartes KPI */
-    .kpi-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin-bottom: 16px; }
-    .kpi-card { background: var(--card); padding: 12px; border-radius: 12px; border: 1px solid var(--border); }
-    .kpi-label { font-size: 0.75rem; color: var(--muted); margin-bottom: 4px; }
-    .kpi-val { font-size: 1.3rem; font-weight: 700; }
-    .kpi-sub { font-size: 0.72rem; color: var(--muted); margin-top: 2px; }
+    /* Logo Tesla en filigrane fixe en arrière-plan */
+    .tesla-watermark {
+      position: fixed;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      width: 300px;
+      height: 300px;
+      opacity: 0.045;
+      pointer-events: none;
+      z-index: 0;
+    }
 
-    /* Section Entre Recharges */
-    .section-card { background: var(--card); border-radius: 14px; padding: 14px; border: 1px solid var(--border); margin-bottom: 16px; }
-    .section-title { font-size: 0.9rem; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center; }
+    .app-container { position: relative; z-index: 1; }
 
-    .cycle-row { display: flex; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid var(--border); font-size: 0.9rem; }
-    .cycle-row:last-child { border-bottom: none; }
+    /* Header */
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 16px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid var(--border);
+    }
+    .brand { display: flex; align-items: center; gap: 10px; }
+    .brand svg { width: 24px; height: 24px; fill: var(--red); }
+    .brand h1 { font-size: 1.15rem; font-weight: 700; letter-spacing: 0.5px; }
+    .status-pill {
+      font-size: 0.7rem;
+      padding: 3px 9px;
+      border-radius: 99px;
+      background: var(--surface-2);
+      color: var(--amber);
+      border: 1px solid var(--border);
+    }
+    .status-pill.live { color: var(--green); }
+
+    /* Cartes & Sections */
+    .card {
+      background: var(--surface);
+      backdrop-filter: blur(10px);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px;
+      margin-bottom: 14px;
+    }
+    .card-title {
+      font-size: 0.78rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.8px;
+      color: var(--muted);
+      margin-bottom: 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    /* KPIs */
+    .kpi-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin-bottom: 14px; }
+    .kpi-box {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px;
+    }
+    .kpi-label { font-size: 0.72rem; color: var(--muted); }
+    .kpi-value { font-size: 1.35rem; font-weight: 700; margin: 3px 0; }
+    .kpi-sub { font-size: 0.7rem; color: var(--muted); }
+
+    /* Onglets */
+    .tab-view { display: none; }
+    .tab-view.active { display: block; }
+
+    /* Navigation basse */
+    .bottom-nav {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      background: rgba(14, 16, 22, 0.95);
+      backdrop-filter: blur(12px);
+      border-top: 1px solid var(--border);
+      display: flex;
+      justify-content: space-around;
+      padding: 8px 4px;
+      z-index: 40;
+      max-width: 640px;
+      margin: 0 auto;
+    }
+    .nav-btn {
+      background: none;
+      border: none;
+      color: var(--muted);
+      font-size: 0.72rem;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+      cursor: pointer;
+      padding: 4px 10px;
+      border-radius: 8px;
+    }
+    .nav-btn.active { color: var(--red); font-weight: 600; }
+    .nav-btn span.ico { font-size: 1.2rem; }
+
+    /* Filtres & Formulaires */
+    .date-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 10px; }
+    .input-group label { display: block; font-size: 0.7rem; color: var(--muted); margin-bottom: 3px; }
+    input[type="date"], input[type="text"], input[type="number"], select {
+      width: 100%;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 8px 10px;
+      border-radius: 8px;
+      font-size: 0.85rem;
+    }
+    .btn {
+      background: var(--red);
+      color: #fff;
+      border: none;
+      padding: 9px 14px;
+      border-radius: 8px;
+      font-weight: 600;
+      font-size: 0.82rem;
+      cursor: pointer;
+    }
+    .btn-ghost {
+      background: var(--surface-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      padding: 6px 10px;
+      border-radius: 8px;
+      font-size: 0.78rem;
+      cursor: pointer;
+    }
+
+    /* Liste de trajets sélectionnables */
+    .trip-item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 10px;
+      background: var(--surface-2);
+      border-radius: 10px;
+      margin-bottom: 8px;
+      border: 1px solid transparent;
+      cursor: pointer;
+    }
+    .trip-item.checked { border-color: var(--red); background: rgba(232, 33, 39, 0.12); }
+    .trip-item input[type="checkbox"] { width: 18px; height: 18px; accent-color: var(--red); }
+    .trip-info { flex: 1; }
+    .trip-top { display: flex; justify-content: space-between; font-weight: 600; font-size: 0.88rem; }
+    .trip-meta { font-size: 0.75rem; color: var(--muted); margin-top: 2px; }
+
+    /* Bandeau calcul sélection */
+    .selection-summary {
+      background: linear-gradient(135deg, rgba(232,33,39,0.2), rgba(20,23,31,0.95));
+      border: 1px solid var(--red);
+      border-radius: 12px;
+      padding: 12px;
+      margin-bottom: 12px;
+    }
+    .sel-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; text-align: center; margin-top: 8px; }
+    .sel-val { font-size: 1.05rem; font-weight: 700; }
+    .sel-lbl { font-size: 0.68rem; color: var(--muted); }
+
+    /* Recharges & Tarifs */
+    .tariff-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      padding: 5px 10px;
+      border-radius: 99px;
+      font-size: 0.75rem;
+      margin: 0 6px 6px 0;
+    }
+    .charge-card {
+      background: var(--surface-2);
+      border-radius: 10px;
+      padding: 10px;
+      margin-bottom: 8px;
+      border-left: 3px solid var(--green);
+    }
 
     /* Calendrier */
-    .cal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
-    .cal-header button { background: var(--card-light); border: none; color: var(--text); width: 34px; height: 34px; border-radius: 8px; font-size: 1.1rem; cursor: pointer; }
-    .cal-month { font-weight: 700; font-size: 1.05rem; text-transform: capitalize; }
-    
-    .cal-weekdays { display: grid; grid-template-columns: repeat(7, 1fr); text-align: center; font-size: 0.75rem; color: var(--muted); margin-bottom: 6px; }
-    .cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px; }
-    .cal-day { background: var(--bg); border: 1px solid var(--border); border-radius: 10px; min-height: 54px; padding: 4px; display: flex; flex-direction: column; justify-content: space-between; cursor: pointer; transition: 0.15s; }
-    .cal-day.empty { background: transparent; border: none; cursor: default; }
-    .cal-day.selected { border-color: var(--blue); background: rgba(56, 189, 248, 0.15); }
-    .cal-day-num { font-size: 0.8rem; font-weight: 600; }
-    .cal-day-km { font-size: 0.68rem; color: var(--blue); font-weight: 600; }
-    .cal-dots { display: flex; gap: 3px; justify-content: flex-end; }
-    .dot { width: 6px; height: 6px; border-radius: 50%; }
-    .dot.drive { background: var(--blue); }
-    .dot.charge { background: var(--green); }
-
-    /* Détail du jour sélectionné */
-    .event-item { background: var(--bg); padding: 10px; border-radius: 10px; margin-top: 8px; border-left: 3px solid var(--blue); font-size: 0.85rem; }
-    .event-item.charge { border-left-color: var(--green); }
-    .event-top { display: flex; justify-content: space-between; font-weight: 600; margin-bottom: 4px; }
-    .event-meta { color: var(--muted); font-size: 0.78rem; }
-
-    /* Modale Paramètres */
-    .modal { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.75); z-index: 50; align-items: center; justify-content: center; padding: 16px; }
-    .modal.open { display: flex; }
-    .modal-box { background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 18px; width: 100%; max-width: 420px; }
-    .form-group { margin-bottom: 12px; }
-    .form-group label { display: block; font-size: 0.8rem; color: var(--muted); margin-bottom: 4px; }
-    .form-group input { width: 100%; padding: 10px; border-radius: 8px; border: 1px solid var(--border); background: var(--bg); color: var(--text); font-size: 0.95rem; }
-    .btn-primary { width: 100%; background: var(--blue); color: #0f172a; font-weight: 700; border: none; padding: 11px; border-radius: 10px; cursor: pointer; margin-top: 6px; }
+    .cal-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+    .cal-weekdays, .cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
+    .cal-weekdays div { text-align: center; font-size: 0.7rem; color: var(--muted); }
+    .cal-cell {
+      background: var(--surface-2);
+      border-radius: 8px;
+      min-height: 50px;
+      padding: 4px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      border: 1px solid transparent;
+      cursor: pointer;
+    }
+    .cal-cell.empty { background: transparent; cursor: default; }
+    .cal-cell.selected { border-color: var(--red); background: rgba(232, 33, 39, 0.15); }
+    .cal-num { font-size: 0.75rem; font-weight: 600; }
+    .cal-km { font-size: 0.65rem; color: var(--blue); font-weight: 600; }
+    .dots { display: flex; gap: 2px; justify-content: flex-end; }
+    .dot { width: 5px; height: 5px; border-radius: 50%; }
+    .dot.d { background: var(--blue); }
+    .dot.c { background: var(--green); }
   </style>
 </head>
 <body>
 
-  <header>
-    <div>
-      <h1>⚡ Model Y Tracker</h1>
-      <span id="dataSourceBadge" class="badge-status">Mode Démo (data.json absent)</span>
-    </div>
-    <button class="btn-icon" onclick="openSettings()">⚙️ Tarifs</button>
-  </header>
+  <!-- Filigrane Logo Tesla -->
+  <svg class="tesla-watermark" viewBox="0 0 342 350" fill="#ffffff">
+    <path d="M171 146.4l37.4-110.8c36.8 0 48.3 4.3 50.1 21.8 0 0 24.7-9.2 37.2-27.9-48.6-22.5-97.5-23.5-97.5-23.5L171 39.2 143.8 6s-48.9 1-97.5 23.5c12.5 18.7 37.2 27.9 37.2 27.9 1.8-17.5 13.3-21.8 50.1-21.8L171 146.4zm0-128.4c39.6-.3 84.9 6.1 131.2 26.2 6.2-11.2 7.8-16.1 7.8-16.1C260.4 8.5 212.9 1.8 171 1.6 129.1 1.8 81.6 8.5 32 28.1c0 0 2.2 6 7.8 16.1C86.1 24.1 131.4 17.7 171 18zM171 175.5l-25.2 168.1h50.4L171 175.5z"/>
+  </svg>
 
-  <!-- KPIs du mois affiché -->
-  <div class="kpi-grid">
-    <div class="kpi-card">
-      <div class="kpi-label">Distance (mois)</div>
-      <div class="kpi-val" id="kpiKm">0 km</div>
-      <div class="kpi-sub" id="kpiOdo">Odomètre : --</div>
-    </div>
-    <div class="kpi-card">
-      <div class="kpi-label">Rechargé (mois)</div>
-      <div class="kpi-val" style="color:var(--green)" id="kpiKwh">0 kWh</div>
-      <div class="kpi-sub" id="kpiCost">Coût est. : 0,00 €</div>
-    </div>
-    <div class="kpi-card">
-      <div class="kpi-label">Conso moyenne</div>
-      <div class="kpi-val" style="color:var(--blue)" id="kpiConso">-- kWh/100</div>
-      <div class="kpi-sub">Entre recharges</div>
-    </div>
-    <div class="kpi-card">
-      <div class="kpi-label">Batterie actuelle</div>
-      <div class="kpi-val" id="kpiBat">-- %</div>
-      <div class="kpi-sub" id="kpiLastSync">Dernier relevé : --</div>
-    </div>
-  </div>
-
-  <!-- Dernier cycle entre recharges -->
-  <div class="section-card">
-    <div class="section-title">
-      <span>🔄 Depuis la dernière recharge</span>
-    </div>
-    <div id="sinceLastCharge">
-      <div class="cycle-row"><span>Distance parcourue</span><strong id="cycleKm">-- km</strong></div>
-      <div class="cycle-row"><span>Batterie utilisée</span><strong id="cycleBat">-- %</strong></div>
-      <div class="cycle-row"><span>Conso estimée (60 kWh utiles)</span><strong id="cycleConso" style="color:var(--blue)">-- kWh/100</strong></div>
-    </div>
-  </div>
-
-  <!-- Calendrier Mensuel -->
-  <div class="section-card">
-    <div class="cal-header">
-      <button onclick="changeMonth(-1)">‹</button>
-      <div class="cal-month" id="calMonthLabel">Décembre 2026</div>
-      <button onclick="changeMonth(1)">›</button>
-    </div>
-    <div class="cal-weekdays">
-      <div>Lun</div><div>Mar</div><div>Mer</div><div>Jeu</div><div>Ven</div><div>Sam</div><div>Dim</div>
-    </div>
-    <div class="cal-grid" id="calGrid"></div>
-  </div>
-
-  <!-- Détail de la journée sélectionnée -->
-  <div class="section-card" id="dayDetailCard">
-    <div class="section-title">
-      <span id="selectedDateTitle">Détail du jour</span>
-    </div>
-    <div id="dayEventsList" style="color:var(--muted); font-size:0.85rem;">
-      Touchez une journée sur le calendrier pour voir les trajets et recharges.
-    </div>
-  </div>
-
-  <!-- Modale Tarifs -->
-  <div class="modal" id="settingsModal">
-    <div class="modal-box">
-      <h3 style="margin-bottom:14px;">⚙️ Paramètres & Tarifs</h3>
-      <div class="form-group">
-        <label>Tarif Domicile (€ / kWh)</label>
-        <input type="number" step="0.001" id="priceHome" />
+  <div class="app-container">
+    <header>
+      <div class="brand">
+        <svg viewBox="0 0 342 350">
+          <path d="M171 146.4l37.4-110.8c36.8 0 48.3 4.3 50.1 21.8 0 0 24.7-9.2 37.2-27.9-48.6-22.5-97.5-23.5-97.5-23.5L171 39.2 143.8 6s-48.9 1-97.5 23.5c12.5 18.7 37.2 27.9 37.2 27.9 1.8-17.5 13.3-21.8 50.1-21.8L171 146.4zm0-128.4c39.6-.3 84.9 6.1 131.2 26.2 6.2-11.2 7.8-16.1 7.8-16.1C260.4 8.5 212.9 1.8 171 1.6 129.1 1.8 81.6 8.5 32 28.1c0 0 2.2 6 7.8 16.1C86.1 24.1 131.4 17.7 171 18zM171 175.5l-25.2 168.1h50.4L171 175.5z"/>
+        </svg>
+        <h1>MODEL Y</h1>
       </div>
-      <div class="form-group">
-        <label>Tarif Superchargeur moyen (€ / kWh)</label>
-        <input type="number" step="0.01" id="priceSuc" />
+      <span id="syncBadge" class="status-pill">Mode Démo</span>
+    </header>
+
+    <!-- ONGLET 1 : TABLEAU DE BORD & COURBES -->
+    <div id="tab-home" class="tab-view active">
+      <div class="kpi-grid">
+        <div class="kpi-box">
+          <div class="kpi-label">Distance totale</div>
+          <div class="kpi-value" id="homeKm">0 km</div>
+          <div class="kpi-sub" id="homeOdo">Odo : --</div>
+        </div>
+        <div class="kpi-box">
+          <div class="kpi-label">Conso moyenne</div>
+          <div class="kpi-value" style="color:var(--blue)" id="homeConso">-- kWh/100</div>
+          <div class="kpi-sub">Sur l'ensemble des trajets</div>
+        </div>
+        <div class="kpi-box">
+          <div class="kpi-label">Coût total recharges</div>
+          <div class="kpi-value" style="color:var(--green)" id="homeCost">0,00 €</div>
+          <div class="kpi-sub" id="homeKwh">0 kWh chargés</div>
+        </div>
+        <div class="kpi-box">
+          <div class="kpi-label">Batterie actuelle</div>
+          <div class="kpi-value" id="homeBat">-- %</div>
+          <div class="kpi-sub" id="homeSinceCharge">Depuis charge : -- km</div>
+        </div>
       </div>
-      <div class="form-group">
-        <label>Capacité utile batterie (kWh - ~57.5 LFP / 75 LR)</label>
-        <input type="number" step="0.5" id="batCapacity" />
+
+      <div class="card">
+        <div class="card-title">
+          <span>📈 Courbe de consommation (kWh/100 km)</span>
+        </div>
+        <canvas id="consoChart" height="170"></canvas>
       </div>
-      <button class="btn-primary" onclick="saveSettings()">Enregistrer</button>
-      <button class="btn-icon" style="width:100%; margin-top:8px;" onclick="closeSettings()">Fermer</button>
+
+      <div class="card">
+        <div class="card-title">
+          <span>🔋 Évolution niveau de batterie (%)</span>
+        </div>
+        <canvas id="batChart" height="140"></canvas>
+      </div>
+    </div>
+
+    <!-- ONGLET 2 : TRAJETS & PÉRIODES SUR-MESURE -->
+    <div id="tab-trips" class="tab-view">
+      <div class="card">
+        <div class="card-title"><span>🗓️ Filtrer sur une période libre</span></div>
+        <div class="date-row">
+          <div class="input-group">
+            <label>Du</label>
+            <input type="date" id="filterStart" onchange="renderTripsTab()" />
+          </div>
+          <div class="input-group">
+            <label>Au</label>
+            <input type="date" id="filterEnd" onchange="renderTripsTab()" />
+          </div>
+        </div>
+        <div style="display:flex; gap:6px; flex-wrap:wrap;">
+          <button class="btn-ghost" onclick="setQuickRange(7)">7 derniers jours</button>
+          <button class="btn-ghost" onclick="setQuickRange(30)">30 jours</button>
+          <button class="btn-ghost" onclick="setQuickRange(0)">Tout l'historique</button>
+        </div>
+      </div>
+
+      <!-- Résultat dynamique des trajets cochés ou de la période -->
+      <div class="selection-summary">
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+          <strong style="font-size:0.85rem;" id="selTitle">Bilan de la période affichée</strong>
+          <button class="btn-ghost" style="padding:3px 8px; font-size:0.7rem;" onclick="clearTripSelection()">Tout décocher</button>
+        </div>
+        <div class="sel-grid">
+          <div>
+            <div class="sel-val" id="selKm">0 km</div>
+            <div class="sel-lbl">Distance</div>
+          </div>
+          <div>
+            <div class="sel-val" style="color:var(--blue)" id="selConso">--</div>
+            <div class="sel-lbl">kWh / 100 km</div>
+          </div>
+          <div>
+            <div class="sel-val" style="color:var(--amber)" id="selKwh">0 kWh</div>
+            <div class="sel-lbl">Énergie est.</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">
+          <span>🚗 Coche 2 ou plusieurs trajets pour les cumuler</span>
+        </div>
+        <div id="tripsList"></div>
+      </div>
+    </div>
+
+    <!-- ONGLET 3 : RECHARGES & MULTI-TARIFS -->
+    <div id="tab-charges" class="tab-view">
+      <div class="card">
+        <div class="card-title">
+          <span>💶 Mes profils de tarifs (€ / kWh)</span>
+        </div>
+        <div id="tariffsContainer" style="margin-bottom:10px;"></div>
+        <div style="display:grid; grid-template-columns: 1.4fr 1fr auto; gap:6px;">
+          <input type="text" id="newTariffName" placeholder="Ex: Tempo Rouge" />
+          <input type="number" step="0.001" id="newTariffPrice" placeholder="0.75" />
+          <button class="btn" onclick="addTariff()">+ Ajouter</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">
+          <span>🔌 Historique des recharges (choisis le tarif)</span>
+        </div>
+        <div id="chargesList"></div>
+      </div>
+    </div>
+
+    <!-- ONGLET 4 : CALENDRIER HISTORIQUE -->
+    <div id="tab-cal" class="tab-view">
+      <div class="card">
+        <div class="cal-head">
+          <button class="btn-ghost" onclick="changeMonth(-1)">‹ Préc.</button>
+          <strong id="calMonthTitle" style="text-transform:capitalize;">Décembre 2026</strong>
+          <button class="btn-ghost" onclick="changeMonth(1)">Suiv. ›</button>
+        </div>
+        <div class="cal-weekdays">
+          <div>Lun</div><div>Mar</div><div>Mer</div><div>Jeu</div><div>Ven</div><div>Sam</div><div>Dim</div>
+        </div>
+        <div class="cal-grid" id="calGrid" style="margin-top:6px;"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-title"><span id="calDayTitle">Détail du jour</span></div>
+        <div id="calDayDetails" style="font-size:0.85rem; color:var(--muted);">Sélectionne un jour sur le calendrier.</div>
+      </div>
     </div>
   </div>
+
+  <!-- Barre de navigation basse -->
+  <nav class="bottom-nav">
+    <button class="nav-btn active" onclick="switchTab('home', this)">
+      <span class="ico">📊</span><span>Courbes</span>
+    </button>
+    <button class="nav-btn" onclick="switchTab('trips', this)">
+      <span class="ico">🛣️</span><span>Trajets</span>
+    </button>
+    <button class="nav-btn" onclick="switchTab('charges', this)">
+      <span class="ico">⚡</span><span>Recharges</span>
+    </button>
+    <button class="nav-btn" onclick="switchTab('cal', this)">
+      <span class="ico">📅</span><span>Calendrier</span>
+    </button>
+  </nav>
 
 <script>
-  // Paramètres par défaut
-  let settings = JSON.parse(localStorage.getItem('my_tesla_settings')) || {
-    priceHome: 0.16,
-    priceSuc: 0.34,
-    batCapacity: 57.5
-  };
+  const BAT_CAPACITY = 57.5; // kWh utiles (ajustable)
+
+  // Tarifs personnalisables sauvegardés en local
+  let tariffs = JSON.parse(localStorage.getItem('tesla_tariffs')) || [
+    { id: 't_hc', name: 'Maison Heures Creuses', price: 0.16 },
+    { id: 't_hp', name: 'Maison Heures Pleines', price: 0.21 },
+    { id: 't_suc', name: 'Superchargeur Tesla', price: 0.34 },
+    { id: 't_free', name: 'Borne Gratuite', price: 0.00 }
+  ];
+
+  // Association recharge_id -> tariff_id
+  let chargeTariffMap = JSON.parse(localStorage.getItem('tesla_charge_map')) || {};
 
   let rawLogs = [];
-  let dailyData = {}; // Clé: 'YYYY-MM-DD'
+  let trips = [];
+  let charges = [];
+  let selectedTripIds = new Set();
   let currentMonth = new Date();
-  let selectedDateStr = new Date().toISOString().slice(0, 10);
+  let selectedDayStr = new Date().toISOString().slice(0, 10);
+  let consoChartInstance = null;
+  let batChartInstance = null;
 
-  // Données de démonstration si data.json n'existe pas encore
+  // Jeu de données de démonstration réaliste
   const DEMO_LOGS = [
-    { timestamp: "2026-12-08T08:00:00Z", odometer_km: 14210.0, battery_level: 80, charging_state: "Disconnected", charge_energy_added: 0, charger_power_kw: 0, speed_kmh: 0 },
-    { timestamp: "2026-12-08T09:15:00Z", odometer_km: 14285.4, battery_level: 61, charging_state: "Disconnected", charge_energy_added: 0, charger_power_kw: 0, speed_kmh: 82 },
-    { timestamp: "2026-12-10T14:00:00Z", odometer_km: 14340.2, battery_level: 45, charging_state: "Charging", charge_energy_added: 5.2, charger_power_kw: 11, speed_kmh: 0 },
-    { timestamp: "2026-12-10T17:30:00Z", odometer_km: 14340.2, battery_level: 95, charging_state: "Complete", charge_energy_added: 29.8, charger_power_kw: 0, speed_kmh: 0 },
-    { timestamp: "2026-12-12T10:00:00Z", odometer_km: 14412.8, battery_level: 74, charging_state: "Disconnected", charge_energy_added: 0, charger_power_kw: 0, speed_kmh: 65 }
+    { timestamp: "2026-12-04T08:10:00Z", odometer_km: 14120.0, battery_level: 85, charging_state: "Disconnected", charge_energy_added: 0, charger_power_kw: 0, speed_kmh: 0 },
+    { timestamp: "2026-12-04T09:05:00Z", odometer_km: 14184.5, battery_level: 67, charging_state: "Disconnected", charge_energy_added: 0, charger_power_kw: 0, speed_kmh: 74 },
+    { timestamp: "2026-12-06T14:00:00Z", odometer_km: 14252.0, battery_level: 48, charging_state: "Disconnected", charge_energy_added: 0, charger_power_kw: 0, speed_kmh: 68 },
+    { timestamp: "2026-12-07T02:00:00Z", odometer_km: 14252.0, battery_level: 48, charging_state: "Charging", charge_energy_added: 2.0, charger_power_kw: 11, speed_kmh: 0 },
+    { timestamp: "2026-12-07T06:30:00Z", odometer_km: 14252.0, battery_level: 100, charging_state: "Complete", charge_energy_added: 31.2, charger_power_kw: 0, speed_kmh: 0 },
+    { timestamp: "2026-12-09T10:15:00Z", odometer_km: 14398.0, battery_level: 56, charging_state: "Disconnected", charge_energy_added: 0, charger_power_kw: 0, speed_kmh: 98 },
+    { timestamp: "2026-12-10T16:20:00Z", odometer_km: 14510.4, battery_level: 21, charging_state: "Disconnected", charge_energy_added: 0, charger_power_kw: 0, speed_kmh: 104 },
+    { timestamp: "2026-12-10T16:55:00Z", odometer_km: 14510.4, battery_level: 82, charging_state: "Complete", charge_energy_added: 36.5, charger_power_kw: 145, speed_kmh: 0 },
+    { timestamp: "2026-12-12T11:30:00Z", odometer_km: 14578.2, battery_level: 64, charging_state: "Disconnected", charge_energy_added: 0, charger_power_kw: 0, speed_kmh: 72 }
   ];
 
   async function init() {
     try {
       const res = await fetch('data.json?t=' + Date.now());
-      if (!res.ok) throw new Error('Pas de data.json');
+      if (!res.ok) throw new Error('Absent');
       rawLogs = await res.json();
       if (!Array.isArray(rawLogs) || rawLogs.length === 0) throw new Error('Vide');
-      const badge = document.getElementById('dataSourceBadge');
-      badge.textContent = `● Connecté (${rawLogs.length} relevés)`;
+      const badge = document.getElementById('syncBadge');
+      badge.textContent = `● Connecté (${rawLogs.length})`;
       badge.classList.add('live');
     } catch (e) {
       rawLogs = DEMO_LOGS;
     }
 
-    processLogs();
-    renderCalendar();
-    selectDay(selectedDateStr);
+    parseData();
+    initDateFilters();
+    renderAll();
   }
 
-  function processLogs() {
-    dailyData = {};
+  function parseData() {
+    trips = [];
+    charges = [];
     rawLogs.sort((a, b) => new Date(a.timestamp) - new Date(b.timestamp));
 
-    let lastChargeOdo = null;
-    let lastChargeBat = null;
+    for (let i = 1; i < rawLogs.length; i++) {
+      const prev = rawLogs[i - 1];
+      const curr = rawLogs[i];
+      const deltaKm = curr.odometer_km - prev.odometer_km;
+      const deltaBat = curr.battery_level - prev.battery_level;
 
-    for (let i = 0; i < rawLogs.length; i++) {
-      const log = rawLogs[i];
-      const prev = i > 0 ? rawLogs[i - 1] : null;
-      const dayKey = log.timestamp.slice(0, 10);
-
-      if (!dailyData[dayKey]) {
-        dailyData[dayKey] = { km: 0, kwh: 0, cost: 0, events: [] };
+      // Extraction Trajet
+      if (deltaKm > 0.5) {
+        const batUsed = Math.max(0, prev.battery_level - curr.battery_level);
+        const kwhEst = (batUsed / 100) * BAT_CAPACITY;
+        const conso = (kwhEst / deltaKm) * 100;
+        trips.push({
+          id: 'trip_' + i,
+          date: curr.timestamp.slice(0, 10),
+          timeStart: prev.timestamp.slice(11, 16),
+          timeEnd: curr.timestamp.slice(11, 16),
+          km: deltaKm,
+          batStart: prev.battery_level,
+          batEnd: curr.battery_level,
+          batUsed: batUsed,
+          kwh: kwhEst,
+          conso: conso
+        });
       }
 
-      if (prev) {
-        const deltaKm = Math.max(0, log.odometer_km - prev.odometer_km);
-        const deltaBat = log.battery_level - prev.battery_level;
+      // Extraction Recharge
+      if (deltaBat > 1 || (curr.charging_state === 'Complete' && prev.charging_state === 'Charging')) {
+        const addedKwh = curr.charge_energy_added > prev.charge_energy_added
+          ? (curr.charge_energy_added - prev.charge_energy_added)
+          : ((deltaBat / 100) * BAT_CAPACITY);
 
-        // Détection trajet
-        if (deltaKm > 0.5) {
-          dailyData[dayKey].km += deltaKm;
-          const batUsed = Math.max(0, prev.battery_level - log.battery_level);
-          const kwhEst = (batUsed / 100) * settings.batCapacity;
-          const conso = deltaKm > 0 ? (kwhEst / deltaKm) * 100 : 0;
-
-          dailyData[dayKey].events.push({
-            type: 'drive',
-            time: log.timestamp.slice(11, 16),
-            km: deltaKm.toFixed(1),
-            batDiff: `-${batUsed}%`,
-            conso: conso.toFixed(1),
-            speed: log.speed_kmh || '--'
-          });
+        const id = 'chg_' + curr.timestamp;
+        const isSuc = (curr.charger_power_kw || 0) > 25;
+        if (!chargeTariffMap[id]) {
+          chargeTariffMap[id] = isSuc ? 't_suc' : 't_hc';
         }
 
-        // Détection recharge
-        if (deltaBat > 1 || (log.charging_state === 'Complete' && prev.charging_state === 'Charging')) {
-          const addedKwh = log.charge_energy_added > prev.charge_energy_added
-            ? (log.charge_energy_added - prev.charge_energy_added)
-            : ((deltaBat / 100) * settings.batCapacity);
-
-          const isSuc = (log.charger_power_kw || 0) > 25;
-          const rate = isSuc ? settings.priceSuc : settings.priceHome;
-          const cost = addedKwh * rate;
-
-          dailyData[dayKey].kwh += addedKwh;
-          dailyData[dayKey].cost += cost;
-
-          dailyData[dayKey].events.push({
-            type: 'charge',
-            time: log.timestamp.slice(11, 16),
-            kwh: addedKwh.toFixed(1),
-            batDiff: `+${Math.max(0, deltaBat)}% (${log.battery_level}%)`,
-            place: isSuc ? 'Superchargeur' : 'Domicile / Lent',
-            cost: cost.toFixed(2)
-          });
-
-          lastChargeOdo = log.odometer_km;
-          lastChargeBat = log.battery_level;
-        }
-      }
-    }
-
-    // Dernier relevé global & cycle depuis dernière recharge
-    const latest = rawLogs[rawLogs.length - 1];
-    if (latest) {
-      document.getElementById('kpiOdo').textContent = `Odo : ${Math.round(latest.odometer_km).toLocaleString()} km`;
-      document.getElementById('kpiBat').textContent = `${latest.battery_level} %`;
-      document.getElementById('kpiLastSync').textContent = `Sync : ${latest.timestamp.slice(5, 16).replace('T', ' ')}`;
-
-      if (lastChargeOdo !== null) {
-        const cKm = Math.max(0, latest.odometer_km - lastChargeOdo);
-        const cBat = Math.max(0, lastChargeBat - latest.battery_level);
-        const cKwh = (cBat / 100) * settings.batCapacity;
-        const cConso = cKm > 2 ? ((cKwh / cKm) * 100).toFixed(1) : '--';
-
-        document.getElementById('cycleKm').textContent = `${cKm.toFixed(1)} km`;
-        document.getElementById('cycleBat').textContent = `-${cBat} % (${lastChargeBat}% → ${latest.battery_level}%)`;
-        document.getElementById('cycleConso').textContent = `${cConso} kWh/100`;
+        charges.push({
+          id: id,
+          date: curr.timestamp.slice(0, 10),
+          time: curr.timestamp.slice(11, 16),
+          kwh: addedKwh,
+          batStart: prev.battery_level,
+          batEnd: curr.battery_level,
+          power: curr.charger_power_kw || 0
+        });
       }
     }
   }
 
-  function renderCalendar() {
-    const year = currentMonth.getFullYear();
-    const month = currentMonth.getMonth();
-    const monthPrefix = `${year}-${String(month + 1).padStart(2, '0')}`;
+  function getChargeCost(chg) {
+    const tId = chargeTariffMap[chg.id] || 't_hc';
+    const tariff = tariffs.find(t => t.id === tId) || tariffs[0];
+    return chg.kwh * (tariff ? tariff.price : 0.16);
+  }
 
-    document.getElementById('calMonthLabel').textContent =
-      currentMonth.toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' });
+  function renderAll() {
+    renderHome();
+    renderTripsTab();
+    renderChargesTab();
+    renderCalendar();
+  }
 
-    // Calcul KPIs du mois
-    let mKm = 0, mKwh = 0, mCost = 0;
-    Object.keys(dailyData).forEach(k => {
-      if (k.startsWith(monthPrefix)) {
-        mKm += dailyData[k].km;
-        mKwh += dailyData[k].kwh;
-        mCost += dailyData[k].cost;
+  /* --- ONGLET 1 : ACCUEIL & COURBES --- */
+  function renderHome() {
+    const totalKm = trips.reduce((s, t) => s + t.km, 0);
+    const totalTripKwh = trips.reduce((s, t) => s + t.kwh, 0);
+    const avgConso = totalKm > 0 ? (totalTripKwh / totalKm) * 100 : 0;
+
+    const totalChargeKwh = charges.reduce((s, c) => s + c.kwh, 0);
+    const totalChargeCost = charges.reduce((s, c) => s + getChargeCost(c), 0);
+
+    const latest = rawLogs[rawLogs.length - 1];
+    document.getElementById('homeKm').textContent = `${Math.round(totalKm).toLocaleString()} km`;
+    document.getElementById('homeOdo').textContent = latest ? `Odo : ${Math.round(latest.odometer_km).toLocaleString()} km` : 'Odo : --';
+    document.getElementById('homeConso').textContent = avgConso > 0 ? `${avgConso.toFixed(1)} kWh/100` : '--';
+    document.getElementById('homeCost').textContent = `${totalChargeCost.toFixed(2)} €`;
+    document.getElementById('homeKwh').textContent = `${totalChargeKwh.toFixed(1)} kWh chargés`;
+    document.getElementById('homeBat').textContent = latest ? `${latest.battery_level} %` : '-- %';
+
+    // Distance depuis dernière recharge
+    if (charges.length > 0 && latest) {
+      const lastChgDate = charges[charges.length - 1].date;
+      const tripsSince = trips.filter(t => t.date >= lastChgDate);
+      const kmSince = tripsSince.reduce((s, t) => s + t.km, 0);
+      document.getElementById('homeSinceCharge').textContent = `Depuis charge : ${kmSince.toFixed(0)} km`;
+    }
+
+    // Graphique 1 : Courbe de consommation par trajet
+    const ctx1 = document.getElementById('consoChart').getContext('2d');
+    if (consoChartInstance) consoChartInstance.destroy();
+    consoChartInstance = new Chart(ctx1, {
+      type: 'line',
+      data: {
+        labels: trips.map(t => `${t.date.slice(5)} (${Math.round(t.km)}km)`),
+        datasets: [{
+          label: 'kWh / 100 km',
+          data: trips.map(t => t.conso.toFixed(1)),
+          borderColor: '#3b82f6',
+          backgroundColor: 'rgba(59, 130, 246, 0.18)',
+          tension: 0.35,
+          fill: true,
+          pointRadius: 4
+        }]
+      },
+      options: {
+        responsive: true,
+        plugins: { legend: { display: false } },
+        scales: {
+          x: { ticks: { color: '#8e95a5', font: { size: 10 } }, grid: { color: 'rgba(255,255,255,0.05)' } },
+          y: { ticks: { color: '#8e95a5', font: { size: 10 } }, grid: { color: 'rgba(255,255,255,0.05)' } }
+        }
       }
     });
-    document.getElementById('kpiKm').textContent = `${Math.round(mKm)} km`;
-    document.getElementById('kpiKwh').textContent = `${mKwh.toFixed(1)} kWh`;
-    document.getElementById('kpiCost').textContent = `Coût est. : ${mCost.toFixed(2)} €`;
-    document.getElementById('kpiConso').textContent = (mKm > 10 && mKwh > 0)
-      ? `${((mKwh / mKm) * 100).toFixed(1)} kWh/100`
-      : '-- kWh/100';
 
-    const grid = document.getElementById('calGrid');
-    grid.innerHTML = '';
+    // Graphique 2 : Évolution batterie
+    const ctx2 = document.getElementById('batChart').getContext('2d');
+    if (batChartInstance) batChartInstance.destroy();
+    batChartInstance = new Chart(ctx2, {
+      type: 'line',
+      data: {
+        labels: rawLogs.map(l => l.timestamp.slice(5, 16).replace('T', ' ')),
+        datasets: [{
+          label: 'Batterie (%)',
+          data: rawLogs.map(l => l.battery_level),
+          borderColor: '#10b981',
+          backgroundColor: 'rgba(16, 185, 129, 0.15)',
+          tension: 0.25,
+          fill: true,
+          pointRadius: 3
+        }]
+      },
+      options: {
+        responsive: true,
+        plugins: { legend: { display: false } },
+        scales: {
+          x: { ticks: { color: '#8e95a5', font: { size: 9 }, maxTicksLimit: 6 }, grid: { display: false } },
+          y: { min: 0, max: 100, ticks: { color: '#8e95a5', font: { size: 10 } }, grid: { color: 'rgba(255,255,255,0.05)' } }
+        }
+      }
+    });
+  }
 
-    const firstDay = new Date(year, month, 1).getDay();
-    const offset = firstDay === 0 ? 6 : firstDay - 1; // Lundi = 0
-    const daysInMonth = new Date(year, month + 1, 0).getDate();
-
-    for (let i = 0; i < offset; i++) {
-      grid.innerHTML += `<div class="cal-day empty"></div>`;
-    }
-
-    for (let d = 1; d <= daysInMonth; d++) {
-      const dateStr = `${monthPrefix}-${String(d).padStart(2, '0')}`;
-      const info = dailyData[dateStr];
-      const hasDrive = info && info.km > 0;
-      const hasCharge = info && info.kwh > 0;
-      const isSelected = dateStr === selectedDateStr ? 'selected' : '';
-
-      grid.innerHTML += `
-        <div class="cal-day ${isSelected}" onclick="selectDay('${dateStr}')">
-          <div style="display:flex; justify-content:space-between; align-items:center;">
-            <span class="cal-day-num">${d}</span>
-            <div class="cal-dots">
-              ${hasDrive ? '<span class="dot drive"></span>' : ''}
-              ${hasCharge ? '<span class="dot charge"></span>' : ''}
-            </div>
-          </div>
-          <div class="cal-day-km">${hasDrive ? Math.round(info.km) + ' km' : ''}</div>
-        </div>
-      `;
+  /* --- ONGLET 2 : TRAJETS & CALCUL ENTRE TRAJETS --- */
+  function initDateFilters() {
+    if (rawLogs.length > 0) {
+      document.getElementById('filterStart').value = rawLogs[0].timestamp.slice(0, 10);
+      document.getElementById('filterEnd').value = rawLogs[rawLogs.length - 1].timestamp.slice(0, 10);
     }
   }
 
-  function selectDay(dateStr) {
-    selectedDateStr = dateStr;
-    renderCalendar();
+  function setQuickRange(days) {
+    if (days === 0) {
+      initDateFilters();
+    } else {
+      const end = new Date();
+      const start = new Date();
+      start.setDate(end.getDate() - days);
+      document.getElementById('filterStart').value = start.toISOString().slice(0, 10);
+      document.getElementById('filterEnd').value = end.toISOString().slice(0, 10);
+    }
+    selectedTripIds.clear();
+    renderTripsTab();
+  }
 
-    const dateObj = new Date(dateStr + 'T12:00:00');
-    document.getElementById('selectedDateTitle').textContent =
-      '📅 ' + dateObj.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
+  function toggleTripSelection(id) {
+    if (selectedTripIds.has(id)) selectedTripIds.delete(id);
+    else selectedTripIds.add(id);
+    renderTripsTab();
+  }
 
-    const container = document.getElementById('dayEventsList');
-    const info = dailyData[dateStr];
+  function clearTripSelection() {
+    selectedTripIds.clear();
+    renderTripsTab();
+  }
 
-    if (!info || info.events.length === 0) {
-      container.innerHTML = `<div style="padding:8px 0;">Aucun trajet ni recharge enregistré ce jour.</div>`;
+  function renderTripsTab() {
+    const start = document.getElementById('filterStart').value;
+    const end = document.getElementById('filterEnd').value;
+
+    const filtered = trips.filter(t => (!start || t.date >= start) && (!end || t.date <= end));
+
+    // Calcul soit sur les trajets cochés, soit sur toute la période filtrée
+    const activeSet = selectedTripIds.size > 0
+      ? filtered.filter(t => selectedTripIds.has(t.id))
+      : filtered;
+
+    document.getElementById('selTitle').textContent = selectedTripIds.size > 0
+      ? `Cumul de ${selectedTripIds.size} trajet(s) sélectionné(s)`
+      : `Bilan de la période (${filtered.length} trajets)`;
+
+    const sumKm = activeSet.reduce((s, t) => s + t.km, 0);
+    const sumKwh = activeSet.reduce((s, t) => s + t.kwh, 0);
+    const avgConso = sumKm > 0 ? (sumKwh / sumKm) * 100 : 0;
+
+    document.getElementById('selKm').textContent = `${sumKm.toFixed(1)} km`;
+    document.getElementById('selConso').textContent = avgConso > 0 ? `${avgConso.toFixed(1)}` : '--';
+    document.getElementById('selKwh').textContent = `${sumKwh.toFixed(1)} kWh`;
+
+    const list = document.getElementById('tripsList');
+    if (filtered.length === 0) {
+      list.innerHTML = `<div style="color:var(--muted); font-size:0.85rem;">Aucun trajet sur cette période.</div>`;
       return;
     }
 
-    container.innerHTML = info.events.map(ev => {
-      if (ev.type === 'drive') {
-        return `
-          <div class="event-item">
-            <div class="event-top">
-              <span>🚗 Trajet (${ev.km} km)</span>
-              <span>${ev.batDiff}</span>
+    list.innerHTML = [...filtered].reverse().map(t => {
+      const isChecked = selectedTripIds.has(t.id);
+      return `
+        <div class="trip-item ${isChecked ? 'checked' : ''}" onclick="toggleTripSelection('${t.id}')">
+          <input type="checkbox" ${isChecked ? 'checked' : ''} onclick="event.stopPropagation(); toggleTripSelection('${t.id}')" />
+          <div class="trip-info">
+            <div class="trip-top">
+              <span>${t.date} • ${t.km.toFixed(1)} km</span>
+              <span style="color:var(--blue)">${t.conso.toFixed(1)} kWh/100</span>
             </div>
-            <div class="event-meta">Relevé à ${ev.time} • Conso est. : ${ev.conso} kWh/100 km</div>
+            <div class="trip-meta">${t.timeStart} → ${t.timeEnd} • Batterie : ${t.batStart}% → ${t.batEnd}% (-${t.batUsed}%)</div>
           </div>
-        `;
-      } else {
-        return `
-          <div class="event-item charge">
-            <div class="event-top">
-              <span>🔌 Recharge +${ev.kwh} kWh</span>
-              <span style="color:var(--green)">${ev.cost} €</span>
-            </div>
-            <div class="event-meta">${ev.place} (${ev.time}) • Batterie : ${ev.batDiff}</div>
-          </div>
-        `;
-      }
+        </div>
+      `;
     }).join('');
   }
 
+  /* --- ONGLET 3 : RECHARGES & MULTI-TARIFS --- */
+  function addTariff() {
+    const name = document.getElementById('newTariffName').value.trim();
+    const price = parseFloat(document.getElementById('newTariffPrice').value);
+    if (!name || isNaN(price)) return;
+
+    tariffs.push({ id: 't_' + Date.now(), name, price });
+    localStorage.setItem('tesla_tariffs', JSON.stringify(tariffs));
+    document.getElementById('newTariffName').value = '';
+    document.getElementById('newTariffPrice').value = '';
+    renderAll();
+  }
+
+  function removeTariff(id) {
+    if (tariffs.length <= 1) return;
+    tariffs = tariffs.filter(t => t.id !== id);
+    localStorage.setItem('tesla_tariffs', JSON.stringify(tariffs));
+    renderAll();
+  }
+
+  function assignTariffToCharge(chargeId, tariffId) {
+    chargeTariffMap[chargeId] = tariffId;
+    localStorage.setItem('tesla_charge_map', JSON.stringify(chargeTariffMap));
+    renderAll();
+  }
+
+  function renderChargesTab() {
+    document.getElementById('tariffsContainer').innerHTML = tariffs.map(t => `
+      <span class="tariff-chip">
+        <strong>${t.name}</strong> : ${t.price.toFixed(3)} €/kWh
+        <span style="color:var(--red); cursor:pointer; margin-left:4px;" onclick="removeTariff('${t.id}')">×</span>
+      </span>
+    `).join('');
+
+    const cList = document.getElementById('chargesList');
+    if (charges.length === 0) {
+      cList.innerHTML = `<div style="color:var(--muted); font-size:0.85rem;">Aucune recharge enregistrée.</div>`;
+      return;
+    }
+
+    cList.innerHTML = [...charges].reverse().map(c => {
+      const selectedTid = chargeTariffMap[c.id] || tariffs[0].id;
+      const cost = getChargeCost(c);
+      const optionsHtml = tariffs.map(t =>
+        `<option value="${t.id}" ${t.id === selectedTid ? 'selected' : ''}>${t.name} (${t.price} €/kWh)</option>`
+      ).join('');
+
+      return `
+        <div class="charge-card">
+          <div style="display:flex; justify-content:space-between; font-weight:700; margin-bottom:4px;">
+            <span>⚡ ${c.date} (+${c.kwh.toFixed(1)} kWh)</span>
+            <span style="color:var(--green)">${cost.toFixed(2)} €</span>
+          </div>
+          <div style="font-size:0.76rem; color:var(--muted); margin-bottom:8px;">
+            Batterie : ${c.batStart}% → ${c.batEnd}% • Puissance max : ${c.power} kW
+          </div>
+          <select onchange="assignTariffToCharge('${c.id}', this.value)">
+            ${optionsHtml}
+          </select>
+        </div>
+      `;
+    }).join('');
+  }
+
+  /* --- ONGLET 4 : CALENDRIER --- */
   function changeMonth(delta) {
     currentMonth.setMonth(currentMonth.getMonth() + delta);
     renderCalendar();
   }
 
-  function openSettings() {
-    document.getElementById('priceHome').value = settings.priceHome;
-    document.getElementById('priceSuc').value = settings.priceSuc;
-    document.getElementById('batCapacity').value = settings.batCapacity;
-    document.getElementById('settingsModal').classList.add('open');
+  function renderCalendar() {
+    const year = currentMonth.getFullYear();
+    const month = currentMonth.getMonth();
+    const prefix = `${year}-${String(month + 1).padStart(2, '0')}`;
+
+    document.getElementById('calMonthTitle').textContent =
+      currentMonth.toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' });
+
+    const grid = document.getElementById('calGrid');
+    grid.innerHTML = '';
+
+    const firstDay = new Date(year, month, 1).getDay();
+    const offset = firstDay === 0 ? 6 : firstDay - 1;
+    const daysInMonth = new Date(year, month + 1, 0).getDate();
+
+    for (let i = 0; i < offset; i++) grid.innerHTML += `<div class="cal-cell empty"></div>`;
+
+    for (let d = 1; d <= daysInMonth; d++) {
+      const dateStr = `${prefix}-${String(d).padStart(2, '0')}`;
+      const dayTrips = trips.filter(t => t.date === dateStr);
+      const dayCharges = charges.filter(c => c.date === dateStr);
+      const km = dayTrips.reduce((s, t) => s + t.km, 0);
+      const isSel = dateStr === selectedDayStr ? 'selected' : '';
+
+      grid.innerHTML += `
+        <div class="cal-cell ${isSel}" onclick="selectCalDay('${dateStr}')">
+          <div style="display:flex; justify-content:space-between;">
+            <span class="cal-num">${d}</span>
+            <div class="dots">
+              ${dayTrips.length ? '<span class="dot d"></span>' : ''}
+              ${dayCharges.length ? '<span class="dot c"></span>' : ''}
+            </div>
+          </div>
+          <div class="cal-km">${km > 0 ? Math.round(km) + ' km' : ''}</div>
+        </div>
+      `;
+    }
+    selectCalDay(selectedDayStr, false);
   }
 
-  function closeSettings() {
-    document.getElementById('settingsModal').classList.remove('open');
+  function selectCalDay(dateStr, redraw = true) {
+    selectedDayStr = dateStr;
+    if (redraw) renderCalendar();
+
+    const dObj = new Date(dateStr + 'T12:00:00');
+    document.getElementById('calDayTitle').textContent =
+      '📅 ' + dObj.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
+
+    const dayTrips = trips.filter(t => t.date === dateStr);
+    const dayCharges = charges.filter(c => c.date === dateStr);
+    const box = document.getElementById('calDayDetails');
+
+    if (!dayTrips.length && !dayCharges.length) {
+      box.innerHTML = `<div>Aucune activité enregistrée ce jour.</div>`;
+      return;
+    }
+
+    let html = '';
+    dayTrips.forEach(t => {
+      html += `<div style="padding:8px; background:var(--surface-2); border-radius:8px; margin-bottom:6px; border-left:3px solid var(--blue);">
+        <strong>🚗 Trajet : ${t.km.toFixed(1)} km</strong> (${t.conso.toFixed(1)} kWh/100)<br/>
+        <span style="font-size:0.75rem; color:var(--muted);">${t.timeStart} → ${t.timeEnd} • Batterie ${t.batStart}% → ${t.batEnd}%</span>
+      </div>`;
+    });
+    dayCharges.forEach(c => {
+      html += `<div style="padding:8px; background:var(--surface-2); border-radius:8px; margin-bottom:6px; border-left:3px solid var(--green);">
+        <strong>⚡ Recharge : +${c.kwh.toFixed(1)} kWh</strong> (${getChargeCost(c).toFixed(2)} €)<br/>
+        <span style="font-size:0.75rem; color:var(--muted);">Batterie ${c.batStart}% → ${c.batEnd}%</span>
+      </div>`;
+    });
+    box.innerHTML = html;
   }
 
-  function saveSettings() {
-    settings.priceHome = parseFloat(document.getElementById('priceHome').value) || 0.16;
-    settings.priceSuc = parseFloat(document.getElementById('priceSuc').value) || 0.34;
-    settings.batCapacity = parseFloat(document.getElementById('batCapacity').value) || 57.5;
-    localStorage.setItem('my_tesla_settings', JSON.stringify(settings));
-    closeSettings();
-    processLogs();
-    renderCalendar();
-    selectDay(selectedDateStr);
+  /* --- NAVIGATION ONGLETS --- */
+  function switchTab(tabName, btn) {
+    document.querySelectorAll('.tab-view').forEach(v => v.classList.remove('active'));
+    document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+    document.getElementById('tab-' + tabName).classList.add('active');
+    btn.classList.add('active');
   }
 
   init();
