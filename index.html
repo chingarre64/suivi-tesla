@@ -3,35 +3,46 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Model Y — TeslaMate Dashboard</title>
+  <title>Model Y — Télémétrie Aluminium</title>
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script src="https://unpkg.com/lucide@latest"></script>
   <style>
     :root {
-      --bg: #111217;
-      --panel: #181b1f;
-      --panel-header: #1f2228;
-      --panel-hover: #242830;
-      --border: #2c323b;
-      --text: #e6e9ef;
-      --muted: #8e96a4;
-      --blue: #5794f2;
-      --green: #73bf69;
-      --orange: #ff9830;
-      --red: #f2495c;
-      --purple: #b877d9;
+      --bg-base: #d8dde4;
+      --bg-grad: linear-gradient(160deg, #e5e8ed 0%, #cfd5de 50%, #dce1e8 100%);
+      --panel: rgba(247, 249, 251, 0.88);
+      --panel-head: linear-gradient(180deg, #eef1f5 0%, #e3e7ed 100%);
+      --panel-inner: #ffffff;
+      --border: #c3cbd6;
+      --border-light: rgba(255, 255, 255, 0.7);
+      --text: #1c222b;
+      --muted: #5a6475;
+      --accent: #1d4ed8;
+      --tesla-red: #d91e24;
+      --green: #0f766e;
+      --amber: #b45309;
+      --shadow: 0 4px 14px rgba(28, 34, 43, 0.07), inset 0 1px 0 rgba(255, 255, 255, 0.85);
     }
-    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif; }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif;
+    }
+
     body {
-      background-color: var(--bg);
+      background: var(--bg-grad);
+      background-attachment: fixed;
       color: var(--text);
-      padding: 10px 10px 82px 10px;
+      padding: 12px 12px 84px 12px;
       max-width: 680px;
       margin: 0 auto;
       min-height: 100vh;
       position: relative;
     }
 
-    /* Filigrane Logo Tesla discret */
+    /* Filigrane Logo Tesla gravé aluminium */
     .tesla-watermark {
       position: fixed;
       top: 52%;
@@ -39,20 +50,21 @@
       transform: translate(-50%, -50%);
       width: 280px;
       height: 280px;
-      opacity: 0.03;
+      opacity: 0.045;
       pointer-events: none;
       z-index: 0;
     }
 
     .app-wrap { position: relative; z-index: 1; }
 
-    /* HERO HEADER AVEC PHOTO MODEL Y */
+    /* CARTE HERO ALUMINIUM BROSSÉ */
     .hero-car {
-      background: linear-gradient(145deg, #1d2129 0%, #13151a 100%);
+      background: linear-gradient(135deg, #f8fafc 0%, #dfe4ec 55%, #cfd6e0 100%);
       border: 1px solid var(--border);
-      border-radius: 12px;
+      border-radius: 14px;
       padding: 14px;
-      margin-bottom: 10px;
+      margin-bottom: 12px;
+      box-shadow: var(--shadow);
       position: relative;
       overflow: hidden;
     }
@@ -66,24 +78,29 @@
       display: flex;
       align-items: center;
       gap: 8px;
-      font-weight: 700;
+      font-weight: 800;
       font-size: 1.05rem;
       letter-spacing: 0.4px;
+      color: var(--text);
     }
-    .hero-title svg { width: 20px; height: 20px; fill: var(--red); }
+    .hero-title svg.t-logo { width: 20px; height: 20px; fill: var(--tesla-red); }
+
     .badge-live {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
       font-size: 0.68rem;
-      padding: 3px 8px;
-      border-radius: 4px;
-      background: rgba(255, 152, 48, 0.15);
-      color: var(--orange);
-      border: 1px solid rgba(255, 152, 48, 0.3);
+      padding: 3px 9px;
+      border-radius: 99px;
+      background: rgba(180, 83, 9, 0.1);
+      color: var(--amber);
+      border: 1px solid rgba(180, 83, 9, 0.25);
       font-weight: 600;
     }
     .badge-live.ok {
-      background: rgba(115, 191, 105, 0.15);
+      background: rgba(15, 118, 110, 0.1);
       color: var(--green);
-      border-color: rgba(115, 191, 105, 0.3);
+      border-color: rgba(15, 118, 110, 0.25);
     }
 
     .car-visual-box {
@@ -91,86 +108,101 @@
       align-items: center;
       justify-content: space-between;
       gap: 10px;
-      margin: 6px 0 10px 0;
+      margin: 4px 0 8px 0;
     }
     .car-img {
-      width: 58%;
-      max-width: 250px;
+      width: 60%;
+      max-width: 260px;
       height: auto;
       object-fit: contain;
-      filter: drop-shadow(0 8px 14px rgba(0,0,0,0.6));
-      border-radius: 8px;
+      filter: drop-shadow(0 10px 12px rgba(28, 34, 43, 0.22));
     }
     .car-quick-stats {
       flex: 1;
       text-align: right;
     }
     .bat-big {
-      font-size: 1.8rem;
+      font-size: 1.85rem;
       font-weight: 800;
       color: var(--green);
       line-height: 1.1;
+      font-variant-numeric: tabular-nums;
     }
     .odo-sub {
-      font-size: 0.78rem;
+      font-size: 0.76rem;
       color: var(--muted);
       margin-top: 4px;
+      font-weight: 500;
       font-variant-numeric: tabular-nums;
     }
 
-    /* Jauge batterie style Tesla */
+    /* Jauge batterie métal */
     .bat-bar-bg {
       width: 100%;
       height: 8px;
-      background: #262a33;
-      border-radius: 4px;
+      background: #cbd2dc;
+      border-radius: 99px;
       overflow: hidden;
       margin-top: 6px;
+      box-shadow: inset 0 1px 2px rgba(0,0,0,0.12);
     }
     .bat-bar-fill {
       height: 100%;
-      background: linear-gradient(90deg, #4ea845, #73bf69);
+      background: linear-gradient(90deg, #0d9488, #14b8a6);
       width: 70%;
-      border-radius: 4px;
+      border-radius: 99px;
       transition: width 0.4s ease;
     }
 
-    /* PANNEAUX STYLE GRAFANA / TESLAMATE */
+    /* PANNEAUX ALUMINIUM STYLE TESLAMATE */
     .g-grid {
       display: grid;
       grid-template-columns: repeat(2, 1fr);
-      gap: 8px;
-      margin-bottom: 10px;
+      gap: 10px;
+      margin-bottom: 12px;
     }
     .g-panel {
       background: var(--panel);
+      backdrop-filter: blur(8px);
       border: 1px solid var(--border);
-      border-radius: 6px;
+      border-radius: 10px;
       overflow: hidden;
-      margin-bottom: 10px;
+      margin-bottom: 12px;
+      box-shadow: var(--shadow);
     }
     .g-grid .g-panel { margin-bottom: 0; }
     .g-panel-head {
-      background: var(--panel-header);
-      padding: 6px 10px;
-      font-size: 0.73rem;
-      font-weight: 600;
+      background: var(--panel-head);
+      padding: 7px 11px;
+      font-size: 0.74rem;
+      font-weight: 700;
       color: var(--muted);
       border-bottom: 1px solid var(--border);
       display: flex;
       justify-content: space-between;
       align-items: center;
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
     }
-    .g-panel-body { padding: 10px; }
+    .head-title {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .head-title i { width: 14px; height: 14px; color: var(--accent); }
+
+    .g-panel-body { padding: 11px; }
     .g-stat-val {
       font-size: 1.35rem;
-      font-weight: 700;
+      font-weight: 800;
+      color: var(--text);
       font-variant-numeric: tabular-nums;
     }
     .g-stat-sub {
-      font-size: 0.7rem;
+      font-size: 0.71rem;
       color: var(--muted);
       margin-top: 3px;
+      font-weight: 500;
     }
 
     /* Barre cycle depuis dernière recharge */
@@ -180,24 +212,25 @@
       text-align: center;
       gap: 6px;
     }
-    .cycle-item span { display: block; font-size: 0.68rem; color: var(--muted); }
-    .cycle-item strong { font-size: 0.98rem; font-variant-numeric: tabular-nums; }
+    .cycle-item span { display: block; font-size: 0.69rem; color: var(--muted); font-weight: 600; margin-bottom: 2px; }
+    .cycle-item strong { font-size: 1rem; font-weight: 800; font-variant-numeric: tabular-nums; }
 
     /* Onglets */
     .tab-view { display: none; }
     .tab-view.active { display: block; }
 
-    /* Navigation basse */
+    /* Navigation basse aluminium */
     .bottom-nav {
       position: fixed;
       bottom: 0;
       left: 0;
       right: 0;
-      background: #16191e;
+      background: rgba(238, 241, 245, 0.94);
+      backdrop-filter: blur(12px);
       border-top: 1px solid var(--border);
       display: flex;
       justify-content: space-around;
-      padding: 7px 4px;
+      padding: 8px 4px;
       z-index: 40;
       max-width: 680px;
       margin: 0 auto;
@@ -206,47 +239,61 @@
       background: none;
       border: none;
       color: var(--muted);
-      font-size: 0.7rem;
+      font-size: 0.71rem;
+      font-weight: 600;
       display: flex;
       flex-direction: column;
       align-items: center;
-      gap: 3px;
+      gap: 4px;
       cursor: pointer;
-      padding: 4px 10px;
+      padding: 4px 12px;
+      border-radius: 8px;
+      transition: 0.15s;
     }
-    .nav-btn.active { color: var(--blue); font-weight: 700; }
-    .nav-btn span.ico { font-size: 1.15rem; }
+    .nav-btn i { width: 19px; height: 19px; stroke-width: 2; }
+    .nav-btn.active {
+      color: var(--accent);
+      background: rgba(29, 78, 216, 0.08);
+    }
 
     /* Formulaires & Filtres */
     .date-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 8px; }
-    .lbl-sm { display: block; font-size: 0.68rem; color: var(--muted); margin-bottom: 3px; }
+    .lbl-sm { display: block; font-size: 0.69rem; color: var(--muted); font-weight: 600; margin-bottom: 3px; }
     input[type="date"], input[type="text"], input[type="number"], select {
       width: 100%;
-      background: #111217;
+      background: var(--panel-inner);
       border: 1px solid var(--border);
       color: var(--text);
-      padding: 7px 9px;
-      border-radius: 4px;
-      font-size: 0.82rem;
+      padding: 8px 10px;
+      border-radius: 6px;
+      font-size: 0.83rem;
+      font-weight: 500;
     }
     .btn-g {
-      background: #262b34;
+      background: linear-gradient(180deg, #ffffff 0%, #e5e9f0 100%);
       color: var(--text);
       border: 1px solid var(--border);
-      padding: 5px 9px;
-      border-radius: 4px;
-      font-size: 0.75rem;
+      padding: 6px 10px;
+      border-radius: 6px;
+      font-size: 0.76rem;
+      font-weight: 600;
       cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
     }
-    .btn-blue {
-      background: var(--blue);
-      color: #111217;
-      border: none;
-      padding: 7px 12px;
-      border-radius: 4px;
-      font-weight: 700;
+    .btn-accent {
+      background: linear-gradient(180deg, #2563eb 0%, #1d4ed8 100%);
+      color: #ffffff;
+      border: 1px solid #1e40af;
+      padding: 8px 13px;
+      border-radius: 6px;
+      font-weight: 600;
       font-size: 0.8rem;
       cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
     }
 
     /* Liste trajets sélectionnables */
@@ -254,29 +301,40 @@
       display: flex;
       align-items: center;
       gap: 10px;
-      padding: 9px;
-      background: #14171c;
+      padding: 10px;
+      background: var(--panel-inner);
       border: 1px solid var(--border);
-      border-radius: 5px;
-      margin-bottom: 6px;
+      border-radius: 8px;
+      margin-bottom: 7px;
       cursor: pointer;
+      transition: 0.15s;
     }
     .trip-row.checked {
-      border-color: var(--blue);
-      background: rgba(87, 148, 242, 0.12);
+      border-color: var(--accent);
+      background: #eff6ff;
     }
-    .trip-row input[type="checkbox"] { width: 17px; height: 17px; accent-color: var(--blue); }
-    .trip-route { font-weight: 700; font-size: 0.88rem; color: var(--text); margin-bottom: 2px; }
-    .trip-metrics { display: flex; justify-content: space-between; font-size: 0.78rem; color: var(--blue); font-weight: 600; }
+    .trip-row input[type="checkbox"] { width: 17px; height: 17px; accent-color: var(--accent); }
+    .trip-route {
+      font-weight: 700;
+      font-size: 0.88rem;
+      color: var(--text);
+      margin-bottom: 3px;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+    .trip-route i { width: 14px; height: 14px; color: var(--tesla-red); flex-shrink: 0; }
+    .trip-metrics { display: flex; justify-content: space-between; font-size: 0.79rem; color: var(--accent); font-weight: 700; }
     .trip-sub { font-size: 0.72rem; color: var(--muted); margin-top: 2px; }
 
     /* Bandeau résumé sélection */
     .sel-box {
-      background: #181b1f;
-      border: 1px solid var(--blue);
-      border-radius: 6px;
-      padding: 10px;
-      margin-bottom: 10px;
+      background: var(--panel-inner);
+      border: 1.5px solid var(--accent);
+      border-radius: 10px;
+      padding: 11px;
+      margin-bottom: 12px;
+      box-shadow: var(--shadow);
     }
 
     /* Recharges & Tarifs */
@@ -284,31 +342,30 @@
       display: inline-flex;
       align-items: center;
       gap: 6px;
-      background: #22262e;
+      background: var(--panel-inner);
       border: 1px solid var(--border);
-      padding: 4px 9px;
-      border-radius: 4px;
-      font-size: 0.74rem;
-      margin: 0 5px 5px 0;
+      padding: 5px 10px;
+      border-radius: 6px;
+      font-size: 0.75rem;
+      margin: 0 5px 6px 0;
     }
     .charge-row {
-      background: #14171c;
+      background: var(--panel-inner);
       border: 1px solid var(--border);
-      border-left: 3px solid var(--green);
-      border-radius: 5px;
-      padding: 9px;
-      margin-bottom: 7px;
+      border-left: 4px solid var(--green);
+      border-radius: 8px;
+      padding: 10px;
+      margin-bottom: 8px;
     }
 
     /* Calendrier */
-    .cal-nav { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
     .cal-days-head, .cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
-    .cal-days-head div { text-align: center; font-size: 0.68rem; color: var(--muted); }
+    .cal-days-head div { text-align: center; font-size: 0.69rem; color: var(--muted); font-weight: 700; }
     .cal-cell {
-      background: #14171c;
+      background: var(--panel-inner);
       border: 1px solid var(--border);
-      border-radius: 4px;
-      min-height: 48px;
+      border-radius: 6px;
+      min-height: 50px;
       padding: 4px;
       display: flex;
       flex-direction: column;
@@ -316,38 +373,39 @@
       cursor: pointer;
     }
     .cal-cell.empty { background: transparent; border-color: transparent; cursor: default; }
-    .cal-cell.selected { border-color: var(--blue); background: rgba(87, 148, 242, 0.15); }
-    .cal-d { font-size: 0.74rem; font-weight: 600; }
-    .cal-k { font-size: 0.64rem; color: var(--blue); font-weight: 600; }
-    .dots { display: flex; gap: 2px; justify-content: flex-end; }
+    .cal-cell.selected { border: 1.5px solid var(--accent); background: #eff6ff; }
+    .cal-d { font-size: 0.74rem; font-weight: 700; color: var(--text); }
+    .cal-k { font-size: 0.64rem; color: var(--accent); font-weight: 700; }
+    .dots { display: flex; gap: 3px; justify-content: flex-end; }
     .dot { width: 5px; height: 5px; border-radius: 50%; }
-    .dot.d { background: var(--blue); }
+    .dot.d { background: var(--accent); }
     .dot.c { background: var(--green); }
   </style>
 </head>
 <body>
 
   <!-- Filigrane Logo Tesla -->
-  <svg class="tesla-watermark" viewBox="0 0 342 350" fill="#ffffff">
+  <svg class="tesla-watermark" viewBox="0 0 342 350" fill="#1c222b">
     <path d="M171 146.4l37.4-110.8c36.8 0 48.3 4.3 50.1 21.8 0 0 24.7-9.2 37.2-27.9-48.6-22.5-97.5-23.5-97.5-23.5L171 39.2 143.8 6s-48.9 1-97.5 23.5c12.5 18.7 37.2 27.9 37.2 27.9 1.8-17.5 13.3-21.8 50.1-21.8L171 146.4zm0-128.4c39.6-.3 84.9 6.1 131.2 26.2 6.2-11.2 7.8-16.1 7.8-16.1C260.4 8.5 212.9 1.8 171 1.6 129.1 1.8 81.6 8.5 32 28.1c0 0 2.2 6 7.8 16.1C86.1 24.1 131.4 17.7 171 18zM171 175.5l-25.2 168.1h50.4L171 175.5z"/>
   </svg>
 
   <div class="app-wrap">
-    <!-- EN-TÊTE VISUEL MODEL Y -->
+    <!-- EN-TÊTE VISUEL MODEL Y BLANCHE SUR ALUMINIUM -->
     <div class="hero-car">
       <div class="hero-top">
         <div class="hero-title">
-          <svg viewBox="0 0 342 350">
+          <svg class="t-logo" viewBox="0 0 342 350">
             <path d="M171 146.4l37.4-110.8c36.8 0 48.3 4.3 50.1 21.8 0 0 24.7-9.2 37.2-27.9-48.6-22.5-97.5-23.5-97.5-23.5L171 39.2 143.8 6s-48.9 1-97.5 23.5c12.5 18.7 37.2 27.9 37.2 27.9 1.8-17.5 13.3-21.8 50.1-21.8L171 146.4zm0-128.4c39.6-.3 84.9 6.1 131.2 26.2 6.2-11.2 7.8-16.1 7.8-16.1C260.4 8.5 212.9 1.8 171 1.6 129.1 1.8 81.6 8.5 32 28.1c0 0 2.2 6 7.8 16.1C86.1 24.1 131.4 17.7 171 18zM171 175.5l-25.2 168.1h50.4L171 175.5z"/>
           </svg>
           <span>Tesla Model Y</span>
         </div>
-        <span id="syncBadge" class="badge-live">Mode Démo</span>
+        <span id="syncBadge" class="badge-live">
+          <i data-lucide="radio" style="width:12px;height:12px;"></i> Mode Démo
+        </span>
       </div>
 
       <div class="car-visual-box">
-        <!-- Photo Tesla Model Y -->
-        <img class="car-img" src="https://static-assets.tesla.com/configurator/compositor?context=design_studio_2&options=$MTY13,$PPSW,$WY19B,$INPB0&view=STUD_3QTR&model=my&size=800&bkba_opt=1" alt="Tesla Model Y" />
+        <img class="car-img" src="https://static-assets.tesla.com/configurator/compositor?context=design_studio_2&options=$MTY13,$PPSW,$WY19B,$INPB0&view=STUD_3QTR&model=my&size=800&bkba_opt=1" alt="Tesla Model Y Blanche" />
         <div class="car-quick-stats">
           <div class="bat-big" id="heroBat">-- %</div>
           <div class="odo-sub" id="heroOdo">Odomètre : -- km</div>
@@ -360,22 +418,21 @@
       </div>
     </div>
 
-    <!-- ONGLET 1 : TABLEAU DE BORD TESLAMATE (COURBES & KPI) -->
+    <!-- ONGLET 1 : TABLEAU DE BORD TESLAMATE -->
     <div id="tab-home" class="tab-view active">
-      <!-- Panneau Depuis la dernière recharge -->
       <div class="g-panel">
         <div class="g-panel-head">
-          <span>🔄 Cycle en cours (depuis la dernière recharge)</span>
+          <span class="head-title"><i data-lucide="refresh-cw"></i> Cycle depuis la dernière recharge</span>
         </div>
         <div class="g-panel-body">
           <div class="cycle-strip">
             <div class="cycle-item">
               <span>Distance</span>
-              <strong id="cycKm" style="color:var(--blue)">-- km</strong>
+              <strong id="cycKm" style="color:var(--accent)">-- km</strong>
             </div>
             <div class="cycle-item">
               <span>Batterie utilisée</span>
-              <strong id="cycBat" style="color:var(--orange)">-- %</strong>
+              <strong id="cycBat" style="color:var(--amber)">-- %</strong>
             </div>
             <div class="cycle-item">
               <span>Conso cycle</span>
@@ -385,52 +442,49 @@
         </div>
       </div>
 
-      <!-- Grille KPIs Grafana -->
       <div class="g-grid">
         <div class="g-panel">
-          <div class="g-panel-head"><span>Distance enregistrée</span></div>
+          <div class="g-panel-head"><span class="head-title"><i data-lucide="gauge"></i> Distance</span></div>
           <div class="g-panel-body">
-            <div class="g-stat-val" id="kpiKm" style="color:var(--blue)">0 km</div>
+            <div class="g-stat-val" id="kpiKm" style="color:var(--accent)">0 km</div>
             <div class="g-stat-sub" id="kpiTripsCount">0 trajets</div>
           </div>
         </div>
         <div class="g-panel">
-          <div class="g-panel-head"><span>Efficacité moyenne</span></div>
+          <div class="g-panel-head"><span class="head-title"><i data-lucide="activity"></i> Efficacité</span></div>
           <div class="g-panel-body">
-            <div class="g-stat-val" id="kpiConso" style="color:var(--orange)">-- kWh/100</div>
+            <div class="g-stat-val" id="kpiConso" style="color:var(--amber)">-- kWh/100</div>
             <div class="g-stat-sub" id="kpiWhKm">-- Wh/km</div>
           </div>
         </div>
         <div class="g-panel">
-          <div class="g-panel-head"><span>Énergie rechargée</span></div>
+          <div class="g-panel-head"><span class="head-title"><i data-lucide="zap"></i> Rechargé</span></div>
           <div class="g-panel-body">
             <div class="g-stat-val" id="kpiKwh" style="color:var(--green)">0 kWh</div>
             <div class="g-stat-sub" id="kpiChargesCount">0 sessions</div>
           </div>
         </div>
         <div class="g-panel">
-          <div class="g-panel-head"><span>Coût total recharges</span></div>
+          <div class="g-panel-head"><span class="head-title"><i data-lucide="euro"></i> Coût total</span></div>
           <div class="g-panel-body">
-            <div class="g-stat-val" id="kpiCost" style="color:var(--purple)">0,00 €</div>
+            <div class="g-stat-val" id="kpiCost">0,00 €</div>
             <div class="g-stat-sub" id="kpiCost100">Soit -- €/100 km</div>
           </div>
         </div>
       </div>
 
-      <!-- Courbe Consommation -->
       <div class="g-panel">
         <div class="g-panel-head">
-          <span>📈 Consommation par trajet (kWh/100 km)</span>
+          <span class="head-title"><i data-lucide="trending-up"></i> Consommation par trajet (kWh/100 km)</span>
         </div>
         <div class="g-panel-body">
           <canvas id="consoChart" height="165"></canvas>
         </div>
       </div>
 
-      <!-- Courbe Batterie -->
       <div class="g-panel">
         <div class="g-panel-head">
-          <span>🔋 Historique niveau de batterie (%)</span>
+          <span class="head-title"><i data-lucide="battery-charging"></i> Historique batterie (%)</span>
         </div>
         <div class="g-panel-body">
           <canvas id="batChart" height="135"></canvas>
@@ -438,10 +492,10 @@
       </div>
     </div>
 
-    <!-- ONGLET 2 : TRAJETS (VILLES + PÉRIODES + CUMUL) -->
+    <!-- ONGLET 2 : TRAJETS -->
     <div id="tab-trips" class="tab-view">
       <div class="g-panel">
-        <div class="g-panel-head"><span>🗓️ Période d'analyse</span></div>
+        <div class="g-panel-head"><span class="head-title"><i data-lucide="sliders-horizontal"></i> Période d'analyse</span></div>
         <div class="g-panel-body">
           <div class="date-row">
             <div>
@@ -461,11 +515,10 @@
         </div>
       </div>
 
-      <!-- Résultat dynamique des trajets cochés -->
       <div class="sel-box">
         <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
-          <strong style="font-size:0.82rem; color:var(--blue);" id="selTitle">Bilan de la période</strong>
-          <button class="btn-g" style="padding:3px 7px; font-size:0.7rem;" onclick="clearTripSelection()">Réinitialiser</button>
+          <strong style="font-size:0.82rem; color:var(--accent);" id="selTitle">Bilan de la période</strong>
+          <button class="btn-g" style="padding:3px 8px; font-size:0.7rem;" onclick="clearTripSelection()">Réinitialiser</button>
         </div>
         <div class="cycle-strip">
           <div class="cycle-item">
@@ -474,7 +527,7 @@
           </div>
           <div class="cycle-item">
             <span>Conso moyenne</span>
-            <strong id="selConso" style="color:var(--orange)">--</strong>
+            <strong id="selConso" style="color:var(--amber)">--</strong>
           </div>
           <div class="cycle-item">
             <span>Énergie totale</span>
@@ -485,7 +538,7 @@
 
       <div class="g-panel">
         <div class="g-panel-head">
-          <span>🛣️ Trajets (coche 2 ou plusieurs trajets pour les comparer/cumuler)</span>
+          <span class="head-title"><i data-lucide="route"></i> Trajets (cochez pour cumuler)</span>
         </div>
         <div class="g-panel-body" id="tripsList"></div>
       </div>
@@ -494,19 +547,19 @@
     <!-- ONGLET 3 : RECHARGES & MULTI-TARIFS -->
     <div id="tab-charges" class="tab-view">
       <div class="g-panel">
-        <div class="g-panel-head"><span>💶 Grille des tarifs (€ / kWh)</span></div>
+        <div class="g-panel-head"><span class="head-title"><i data-lucide="tag"></i> Grille des tarifs (€ / kWh)</span></div>
         <div class="g-panel-body">
           <div id="tariffsContainer" style="margin-bottom:8px;"></div>
           <div style="display:grid; grid-template-columns: 1.4fr 1fr auto; gap:6px;">
             <input type="text" id="newTariffName" placeholder="Ex: Tempo Rouge" />
             <input type="number" step="0.001" id="newTariffPrice" placeholder="0.75" />
-            <button class="btn-blue" onclick="addTariff()">+ Ajouter</button>
+            <button class="btn-accent" onclick="addTariff()">Ajouter</button>
           </div>
         </div>
       </div>
 
       <div class="g-panel">
-        <div class="g-panel-head"><span>⚡ Sessions de recharge</span></div>
+        <div class="g-panel-head"><span class="head-title"><i data-lucide="plug-zap"></i> Sessions de recharge</span></div>
         <div class="g-panel-body" id="chargesList"></div>
       </div>
     </div>
@@ -515,9 +568,13 @@
     <div id="tab-cal" class="tab-view">
       <div class="g-panel">
         <div class="g-panel-head">
-          <button class="btn-g" onclick="changeMonth(-1)">‹ Préc.</button>
+          <button class="btn-g" onclick="changeMonth(-1)">
+            <i data-lucide="chevron-left" style="width:14px;height:14px;"></i> Préc.
+          </button>
           <strong id="calMonthTitle" style="color:var(--text); text-transform:capitalize;">Décembre 2026</strong>
-          <button class="btn-g" onclick="changeMonth(1)">Suiv. ›</button>
+          <button class="btn-g" onclick="changeMonth(1)">
+            Suiv. <i data-lucide="chevron-right" style="width:14px;height:14px;"></i>
+          </button>
         </div>
         <div class="g-panel-body">
           <div class="cal-days-head">
@@ -528,7 +585,7 @@
       </div>
 
       <div class="g-panel">
-        <div class="g-panel-head"><span id="calDayTitle">Détail de la journée</span></div>
+        <div class="g-panel-head"><span class="head-title" id="calDayTitle"><i data-lucide="calendar"></i> Détail de la journée</span></div>
         <div class="g-panel-body" id="calDayDetails" style="font-size:0.82rem; color:var(--muted);">
           Sélectionne une date sur le calendrier.
         </div>
@@ -536,19 +593,19 @@
     </div>
   </div>
 
-  <!-- Barre de navigation basse -->
+  <!-- Barre de navigation basse avec icônes Lucide -->
   <nav class="bottom-nav">
     <button class="nav-btn active" onclick="switchTab('home', this)">
-      <span class="ico">📊</span><span>Dashboard</span>
+      <i data-lucide="layout-dashboard"></i><span>Dashboard</span>
     </button>
     <button class="nav-btn" onclick="switchTab('trips', this)">
-      <span class="ico">🛣️</span><span>Trajets</span>
+      <i data-lucide="navigation"></i><span>Trajets</span>
     </button>
     <button class="nav-btn" onclick="switchTab('charges', this)">
-      <span class="ico">⚡</span><span>Recharges</span>
+      <i data-lucide="zap"></i><span>Recharges</span>
     </button>
     <button class="nav-btn" onclick="switchTab('cal', this)">
-      <span class="ico">📅</span><span>Calendrier</span>
+      <i data-lucide="calendar-days"></i><span>Calendrier</span>
     </button>
   </nav>
 
@@ -629,7 +686,7 @@
       rawLogs = await res.json();
       if (!Array.isArray(rawLogs) || rawLogs.length === 0) throw new Error('Vide');
       const badge = document.getElementById('syncBadge');
-      badge.textContent = `● En ligne (${rawLogs.length})`;
+      badge.innerHTML = `<i data-lucide="check-circle-2" style="width:12px;height:12px;"></i> En ligne (${rawLogs.length})`;
       badge.classList.add('ok');
     } catch (e) {
       rawLogs = DEMO_LOGS;
@@ -709,6 +766,7 @@
     renderTripsTab();
     renderChargesTab();
     renderCalendar();
+    lucide.createIcons();
   }
 
   function renderHome() {
@@ -736,7 +794,6 @@
     document.getElementById('kpiCost').textContent = `${totalChargeCost.toFixed(2)} €`;
     document.getElementById('kpiCost100').textContent = totalKm > 0 ? `Soit ${((totalChargeCost / totalKm) * 100).toFixed(2)} €/100 km` : '-- €/100 km';
 
-    // Cycle depuis dernière recharge
     if (charges.length > 0 && latest) {
       const lastChg = charges[charges.length - 1];
       const tripsSince = trips.filter(t => t.date >= lastChg.date);
@@ -750,7 +807,6 @@
       document.getElementById('cycConso').textContent = `${consoCyc} kWh/100`;
     }
 
-    // Graphique 1
     const ctx1 = document.getElementById('consoChart').getContext('2d');
     if (consoChartInstance) consoChartInstance.destroy();
     consoChartInstance = new Chart(ctx1, {
@@ -760,8 +816,8 @@
         datasets: [{
           label: 'kWh / 100 km',
           data: trips.map(t => t.conso.toFixed(1)),
-          borderColor: '#ff9830',
-          backgroundColor: 'rgba(255, 152, 48, 0.14)',
+          borderColor: '#1d4ed8',
+          backgroundColor: 'rgba(29, 78, 216, 0.12)',
           tension: 0.3,
           fill: true,
           pointRadius: 3
@@ -771,13 +827,12 @@
         responsive: true,
         plugins: { legend: { display: false } },
         scales: {
-          x: { ticks: { color: '#8e96a4', font: { size: 10 } }, grid: { color: '#22262e' } },
-          y: { ticks: { color: '#8e96a4', font: { size: 10 } }, grid: { color: '#22262e' } }
+          x: { ticks: { color: '#5a6475', font: { size: 10 } }, grid: { color: '#e2e8f0' } },
+          y: { ticks: { color: '#5a6475', font: { size: 10 } }, grid: { color: '#e2e8f0' } }
         }
       }
     });
 
-    // Graphique 2
     const ctx2 = document.getElementById('batChart').getContext('2d');
     if (batChartInstance) batChartInstance.destroy();
     batChartInstance = new Chart(ctx2, {
@@ -787,8 +842,8 @@
         datasets: [{
           label: 'Batterie (%)',
           data: rawLogs.map(l => l.battery_level),
-          borderColor: '#73bf69',
-          backgroundColor: 'rgba(115, 191, 105, 0.15)',
+          borderColor: '#0f766e',
+          backgroundColor: 'rgba(15, 118, 110, 0.14)',
           tension: 0.25,
           fill: true,
           pointRadius: 2
@@ -798,8 +853,8 @@
         responsive: true,
         plugins: { legend: { display: false } },
         scales: {
-          x: { ticks: { color: '#8e96a4', font: { size: 9 }, maxTicksLimit: 6 }, grid: { display: false } },
-          y: { min: 0, max: 100, ticks: { color: '#8e96a4', font: { size: 10 } }, grid: { color: '#22262e' } }
+          x: { ticks: { color: '#5a6475', font: { size: 9 }, maxTicksLimit: 6 }, grid: { display: false } },
+          y: { min: 0, max: 100, ticks: { color: '#5a6475', font: { size: 10 } }, grid: { color: '#e2e8f0' } }
         }
       }
     });
@@ -866,7 +921,10 @@
         <div class="trip-row ${isChecked ? 'checked' : ''}" onclick="toggleTripSelection('${t.id}')">
           <input type="checkbox" ${isChecked ? 'checked' : ''} onclick="event.stopPropagation(); toggleTripSelection('${t.id}')" />
           <div style="flex:1;">
-            <div class="trip-route">📍 ${t.startCity} → ${t.endCity}</div>
+            <div class="trip-route">
+              <i data-lucide="map-pin"></i>
+              <span>${t.startCity} → ${t.endCity}</span>
+            </div>
             <div class="trip-metrics">
               <span>${t.date} • ${t.km.toFixed(1)} km</span>
               <span>${t.conso.toFixed(1)} kWh/100</span>
@@ -876,6 +934,7 @@
         </div>
       `;
     }).join('');
+    lucide.createIcons();
   }
 
   function addTariff() {
@@ -906,7 +965,7 @@
     document.getElementById('tariffsContainer').innerHTML = tariffs.map(t => `
       <span class="tariff-tag">
         <strong>${t.name}</strong> : ${t.price.toFixed(3)} €/kWh
-        <span style="color:var(--red); cursor:pointer; margin-left:4px; font-weight:bold;" onclick="removeTariff('${t.id}')">×</span>
+        <span style="color:var(--tesla-red); cursor:pointer; margin-left:4px; font-weight:bold;" onclick="removeTariff('${t.id}')">×</span>
       </span>
     `).join('');
 
@@ -926,7 +985,10 @@
       return `
         <div class="charge-row">
           <div style="display:flex; justify-content:space-between; font-weight:700; margin-bottom:4px;">
-            <span>⚡ ${c.date} (+${c.kwh.toFixed(1)} kWh)</span>
+            <span style="display:inline-flex; align-items:center; gap:5px;">
+              <i data-lucide="zap" style="width:14px;height:14px;color:var(--green);"></i>
+              ${c.date} (+${c.kwh.toFixed(1)} kWh)
+            </span>
             <span style="color:var(--green)">${cost.toFixed(2)} €</span>
           </div>
           <div style="font-size:0.74rem; color:var(--muted); margin-bottom:7px;">
@@ -936,6 +998,7 @@
         </div>
       `;
     }).join('');
+    lucide.createIcons();
   }
 
   function changeMonth(delta) {
@@ -987,8 +1050,8 @@
     if (redraw) renderCalendar();
 
     const dObj = new Date(dateStr + 'T12:00:00');
-    document.getElementById('calDayTitle').textContent =
-      '📅 ' + dObj.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
+    document.getElementById('calDayTitle').innerHTML =
+      `<i data-lucide="calendar"></i> ` + dObj.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
 
     const dayTrips = trips.filter(t => t.date === dateStr);
     const dayCharges = charges.filter(c => c.date === dateStr);
@@ -996,24 +1059,32 @@
 
     if (!dayTrips.length && !dayCharges.length) {
       box.innerHTML = `<div>Aucune activité enregistrée ce jour.</div>`;
+      lucide.createIcons();
       return;
     }
 
     let html = '';
     dayTrips.forEach(t => {
-      html += `<div style="padding:8px; background:#14171c; border:1px solid var(--border); border-radius:5px; margin-bottom:6px; border-left:3px solid var(--blue);">
-        <strong>📍 ${t.startCity} → ${t.endCity}</strong><br/>
-        <span style="font-size:0.78rem; color:var(--blue); font-weight:600;">${t.km.toFixed(1)} km • ${t.conso.toFixed(1)} kWh/100</span><br/>
+      html += `<div style="padding:9px; background:#ffffff; border:1px solid var(--border); border-radius:8px; margin-bottom:6px; border-left:4px solid var(--accent);">
+        <strong style="display:inline-flex; align-items:center; gap:5px;">
+          <i data-lucide="map-pin" style="width:13px;height:13px;color:var(--tesla-red);"></i>
+          ${t.startCity} → ${t.endCity}
+        </strong><br/>
+        <span style="font-size:0.78rem; color:var(--accent); font-weight:700;">${t.km.toFixed(1)} km • ${t.conso.toFixed(1)} kWh/100</span><br/>
         <span style="font-size:0.73rem; color:var(--muted);">${t.timeStart} → ${t.timeEnd} • Batterie ${t.batStart}% → ${t.batEnd}%</span>
       </div>`;
     });
     dayCharges.forEach(c => {
-      html += `<div style="padding:8px; background:#14171c; border:1px solid var(--border); border-radius:5px; margin-bottom:6px; border-left:3px solid var(--green);">
-        <strong>⚡ Recharge : +${c.kwh.toFixed(1)} kWh</strong> (${getChargeCost(c).toFixed(2)} €)<br/>
+      html += `<div style="padding:9px; background:#ffffff; border:1px solid var(--border); border-radius:8px; margin-bottom:6px; border-left:4px solid var(--green);">
+        <strong style="display:inline-flex; align-items:center; gap:5px;">
+          <i data-lucide="zap" style="width:13px;height:13px;color:var(--green);"></i>
+          Recharge : +${c.kwh.toFixed(1)} kWh
+        </strong> (${getChargeCost(c).toFixed(2)} €)<br/>
         <span style="font-size:0.73rem; color:var(--muted);">Batterie ${c.batStart}% → ${c.batEnd}%</span>
       </div>`;
     });
     box.innerHTML = html;
+    lucide.createIcons();
   }
 
   function switchTab(tabName, btn) {
