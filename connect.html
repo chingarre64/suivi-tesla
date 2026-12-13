@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Connexion Tesla Fleet API</title>
+  <style>
+    body { font-family: system-ui, sans-serif; background: #0f1115; color: #f3f4f6; padding: 20px; max-width: 600px; margin: auto; }
+    input, textarea, button { width: 100%; box-sizing: border-box; margin-top: 8px; padding: 12px; border-radius: 8px; border: 1px solid #374151; background: #1f2937; color: #fff; font-size: 15px; }
+    button { background: #3b82f6; border: none; font-weight: bold; cursor: pointer; margin-top: 14px; }
+    button.copy { background: #10b981; }
+    .box { background: #161b22; padding: 16px; border-radius: 10px; margin-top: 16px; border: 1px solid #30363d; }
+    pre { white-space: pre-wrap; word-break: break-all; background: #0d1117; padding: 10px; border-radius: 6px; font-size: 12px; }
+  </style>
+</head>
+<body>
+  <h2>Connexion Tesla Model Y</h2>
+  <div class="box">
+    <label>1. Colle ton <b>Client Secret</b> Tesla :</label>
+    <input type="password" id="secret" placeholder="ta-cle-secrete-tesla">
+    <button onclick="startAuth()">2. Autoriser sur Tesla.com</button>
+  </div>
+  <div class="box" id="resultBox" style="display:none;">
+    <h3 id="statusTitle">Résultat</h3>
+    <pre id="output"></pre>
+    <button class="copy" id="copyBtn" style="display:none;" onclick="copyToken()">3. Copier le contenu pour token.json</button>
+  </div>
+
+  <script>
+    const CLIENT_ID = "aebaa449-e3db-436f-b769-b5d5e5923567";
+    const REDIRECT_URI = "https://chingarre64.github.io/suivi-tesla/connect.html";
+
+    const saved = localStorage.getItem("tesla_secret");
+    if (saved) document.getElementById("secret").value = saved;
+
+    function startAuth() {
+      const sec = document.getElementById("secret").value.trim();
+      if (!sec) return alert("Colle d'abord ton Client Secret.");
+      localStorage.setItem("tesla_secret", sec);
+      const url = "https://auth.tesla.com/oauth2/v3/authorize?response_type=code"
+        + "&client_id=" + CLIENT_ID
+        + "&redirect_uri=" + encodeURIComponent(REDIRECT_URI)
+        + "&scope=" + encodeURIComponent("openid offline_access vehicle_device_data vehicle_location")
+        + "&state=ok";
+      window.location.href = url;
+    }
+
+    async function exchangeCode(code) {
+      const box = document.getElementById("resultBox");
+      const out = document.getElementById("output");
+      const title = document.getElementById("statusTitle");
+      box.style.display = "block";
+      title.textContent = "Échange du code en cours...";
+      const sec = localStorage.getItem("tesla_secret") || "";
+
+      const body = new URLSearchParams({
+        grant_type: "authorization_code",
+        client_id: CLIENT_ID,
+        client_secret: sec,
+        code: code,
+        audience: "https://fleet-api.prd.eu.vn.cloud.tesla.com",
+        redirect_uri: REDIRECT_URI
+      });
+
+      const endpoints = [
+        "https://fleet-auth.prd.vn.cloud.tesla.com/oauth2/v3/token",
+        "https://auth.tesla.com/oauth2/v3/token"
+      ];
+
+      for (const ep of endpoints) {
+        try {
+          const r = await fetch(ep, {
+            method: "POST",
+            headers: { "Content-Type": "application/x-www-form-urlencoded" },
+            body: body.toString()
+          });
+          const data = await r.json();
+          if (r.ok && data.refresh_token) {
+            title.textContent = "Succès ! Jeton généré :";
+            out.textContent = JSON.stringify(data, null, 2);
+            document.getElementById("copyBtn").style.display = "block";
+            return;
+          } else {
+            out.textContent = "Réponse Tesla (" + ep + ") :\n" + JSON.stringify(data, null, 2);
+          }
+        } catch (err) {
+          out.textContent = "Erreur réseau (" + ep + ") : " + err.message;
+        }
+      }
+      title.textContent = "Échec de l'échange :";
+    }
+
+    function copyToken() {
+      navigator.clipboard.writeText(document.getElementById("output").textContent);
+      alert("Copié ! Crée maintenant le fichier token.json sur GitHub et colle ce texte.");
+    }
+
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("code")) exchangeCode(params.get("code"));
+  </script>
+</body>
+</html>
