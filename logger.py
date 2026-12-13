@@ -10,7 +10,11 @@ CLIENT_SECRET = os.environ.get("TESLA_CLIENT_SECRET", "").strip()
 AUTH_CODE = os.environ.get("TESLA_AUTH_CODE", "").strip()
 REDIRECT_URI = "https://chingarre64.github.io/suivi-tesla/"
 
-AUTH_URL = "https://fleet-auth.prd.vn.cloud.tesla.com/oauth2/v3/token"
+TOKEN_URLS = [
+    "https://auth.tesla.com/oauth2/v3/token",
+    "https://fleet-auth.prd.eu.vn.cloud.tesla.com/oauth2/v3/token",
+    "https://fleet-auth.prd.vn.cloud.tesla.com/oauth2/v3/token",
+]
 API_BASE = "https://fleet-api.prd.eu.vn.cloud.tesla.com"
 
 TOKEN_FILE = "token.json"
@@ -33,7 +37,7 @@ def post_form(url, data):
             return json.loads(resp.read().decode("utf-8"))
     except urllib.error.HTTPError as e:
         err_body = e.read().decode("utf-8", errors="replace")
-        raise RuntimeError(f"Erreur Tesla HTTP {e.code} sur {url} : {err_body}") from e
+        raise RuntimeError(f"HTTP {e.code} sur {url} : {err_body}") from e
 
 
 def get_json(url, access_token):
@@ -51,7 +55,18 @@ def get_json(url, access_token):
             return json.loads(resp.read().decode("utf-8"))
     except urllib.error.HTTPError as e:
         err_body = e.read().decode("utf-8", errors="replace")
-        raise RuntimeError(f"Erreur API Tesla HTTP {e.code} sur {url} : {err_body}") from e
+        raise RuntimeError(f"HTTP {e.code} sur {url} : {err_body}") from e
+
+
+def exchange_with_fallback(payload):
+    last_err = None
+    for url in TOKEN_URLS:
+        try:
+            return post_form(url, payload)
+        except Exception as e:
+            last_err = e
+            print(f"Tentative sur {url} échouée : {e}")
+    raise last_err
 
 
 def get_tokens():
@@ -60,32 +75,26 @@ def get_tokens():
             saved = json.load(f)
         refresh_token = saved.get("refresh_token")
         if refresh_token:
-            res = post_form(
-                AUTH_URL,
-                {
-                    "grant_type": "refresh_token",
-                    "client_id": CLIENT_ID,
-                    "refresh_token": refresh_token,
-                },
-            )
+            res = exchange_with_fallback({
+                "grant_type": "refresh_token",
+                "client_id": CLIENT_ID,
+                "refresh_token": refresh_token,
+            })
             with open(TOKEN_FILE, "w", encoding="utf-8") as f:
                 json.dump(res, f, indent=2)
             return res["access_token"]
 
     if not AUTH_CODE:
-        raise RuntimeError("Aucun token.json ni TESLA_AUTH_CODE disponible.")
+        raise RuntimeError("Aucun token.json ni code d'autorisation fourni.")
 
-    res = post_form(
-        AUTH_URL,
-        {
-            "grant_type": "authorization_code",
-            "client_id": CLIENT_ID,
-            "client_secret": CLIENT_SECRET,
-            "code": AUTH_CODE,
-            "audience": API_BASE,
-            "redirect_uri": REDIRECT_URI,
-        },
-    )
+    res = exchange_with_fallback({
+        "grant_type": "authorization_code",
+        "client_id": CLIENT_ID,
+        "client_secret": CLIENT_SECRET,
+        "code": AUTH_CODE,
+        "audience": API_BASE,
+        "redirect_uri": REDIRECT_URI,
+    })
     with open(TOKEN_FILE, "w", encoding="utf-8") as f:
         json.dump(res, f, indent=2)
     return res["access_token"]
