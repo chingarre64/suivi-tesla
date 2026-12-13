@@ -3,6 +3,11 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#d91e24" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <link rel="manifest" href="manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="icon.svg" />
   <title>Model Y — Télémétrie Aluminium</title>
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
   <script src="https://unpkg.com/lucide@latest"></script>
@@ -596,7 +601,7 @@
 
   let tariffs = JSON.parse(localStorage.getItem('tesla_tariffs')) || [
     { id: 't_hc', name: 'Maison Heures Creuses', price: 0.16 },
-    { id: 't_hp', name: 'Maison Heures Pleines', price: 0.21 },
+    { id: 't_hp', name: 'Maison Heures Pleines', price: 0.20 },
     { id: 't_suc', name: 'Superchargeur Tesla', price: 0.34 },
     { id: 't_free', name: 'Borne Gratuite', price: 0.00 }
   ];
@@ -606,6 +611,8 @@
   let trips = [];
   let charges = [];
   let isLiveData = false;
+  let lastSyncIso = null;
+  let vehicleStateStr = "online";
   let selectedTripIds = new Set();
   let currentMonth = new Date();
   let selectedDayStr = new Date().toISOString().slice(0, 10);
@@ -614,9 +621,18 @@
 
   const DEMO_LOGS = [
     { timestamp: "2026-12-04T08:10:00Z", odometer_km: 14120.0, battery_level: 85, charging_state: "Disconnected", charge_energy_added: 0, charger_power_kw: 0, speed_kmh: 0, lat: 43.3936, lon: -0.5389 },
-    { timestamp: "2026-12-04T08:45:00Z", odometer_km: 14144.5, battery_level: 78, charging_state: "Disconnected", charge_energy_added: 0, charger_power_kw: 0, speed_kmh: 64, lat: 43.2951, lon: -0.3708 },
-    { timestamp: "2026-12-12T11:30:00Z", odometer_km: 14492.2, battery_level: 67, charging_state: "Disconnected", charge_energy_added: 0, charger_power_kw: 0, speed_kmh: 70, lat: 43.2951, lon: -0.3708 }
+    { timestamp: "2026-12-04T08:45:00Z", odometer_km: 14144.5, battery_level: 78, charging_state: "Disconnected", charge_energy_added: 0, charger_power_kw: 0, speed_kmh: 64, lat: 43.2951, lon: -0.3708 }
   ];
+
+  function formatLocalTime(isoStr) {
+    if (!isoStr) return "";
+    try {
+      const d = new Date(isoStr);
+      return d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+    } catch (e) {
+      return isoStr.slice(11, 16);
+    }
+  }
 
   async function resolveCityName(lat, lon) {
     if (!lat || !lon) return "Position inconnue";
@@ -640,11 +656,11 @@
   async function resolveAllCities() {
     let updated = false;
     for (const t of trips) {
-      if (t.startLat && t.startLon) {
+      if ((!t.startCity || t.startCity === "Départ..." || t.startCity === "Position inconnue") && t.startLat && t.startLon) {
         const c1 = await resolveCityName(t.startLat, t.startLon);
         if (t.startCity !== c1) { t.startCity = c1; updated = true; }
       }
-      if (t.endLat && t.endLon) {
+      if ((!t.endCity || t.endCity === "Arrivée..." || t.endCity === "Position inconnue") && t.endLat && t.endLon) {
         const c2 = await resolveCityName(t.endLat, t.endLon);
         if (t.endCity !== c2) { t.endCity = c2; updated = true; }
       }
@@ -669,11 +685,12 @@
         isLiveData = true;
         const v = jsonData.vehicle;
         const snap = jsonData.last_snapshot || {};
-        const ts = snap.timestamp || jsonData.updated_at || new Date().toISOString();
+        const ts = jsonData.updated_at || snap.timestamp || new Date().toISOString();
+        lastSyncIso = ts;
+        vehicleStateStr = v.state || "online";
 
         if (v.name) document.getElementById('carName').textContent = `Tesla ${v.name}`;
 
-        // Sauvegarde locale de l'historique des relevés pour la courbe batterie
         let history = JSON.parse(localStorage.getItem('tesla_live_history')) || [];
         const entry = {
           timestamp: ts,
@@ -682,43 +699,52 @@
           lat: snap.lat ?? null,
           lon: snap.lon ?? null
         };
-        if (history.length === 0 || history[history.length - 1].timestamp !== entry.timestamp) {
+        if (entry.odometer_km > 0 && (history.length === 0 || history[history.length - 1].timestamp !== entry.timestamp)) {
           history.push(entry);
           if (history.length > 200) history = history.slice(-200);
           localStorage.setItem('tesla_live_history', JSON.stringify(history));
         }
-        rawLogs = history;
+        rawLogs = history.length > 0 ? history : [entry];
 
-        // Lecture directe des trajets et recharges enregistrés par logger.py
-        trips = (jsonData.trips || []).map((t, idx) => ({
-          id: t.id || 'trip_' + idx,
-          date: (t.date || t.end_time || ts).slice(0, 10),
-          timeStart: (t.start_time || ts).slice(11, 16),
-          timeEnd: (t.end_time || ts).slice(11, 16),
-          startLat: t.start_lat || null,
-          startLon: t.start_lon || null,
-          endLat: t.end_lat || null,
-          endLon: t.end_lon || null,
-          startCity: t.start_city || (t.start_lat ? "Départ..." : "Point A"),
-          endCity: t.end_city || (t.end_lat ? "Arrivée..." : "Point B"),
-          km: Number(t.distance_km ?? t.km ?? 0),
-          batStart: Number(t.start_battery ?? t.batStart ?? 0),
-          batEnd: Number(t.end_battery ?? t.batEnd ?? 0),
-          batUsed: Number(t.battery_used ?? Math.max(0, (t.start_battery || 0) - (t.end_battery || 0))),
-          kwh: Number(t.energy_kwh ?? t.kwh ?? 0),
-          conso: Number(t.consumption_kwh_100km ?? t.conso ?? 0)
-        }));
+        trips = (jsonData.trips || []).map((t, idx) => {
+          const km = Number(t.distance_km ?? t.km ?? 0);
+          const kwh = Number(t.energy_kwh ?? t.kwh ?? 0);
+          const batStart = Number(t.start_soc ?? t.start_battery ?? 0);
+          const batEnd = Number(t.end_soc ?? t.end_battery ?? 0);
+          const conso = km > 0 ? (kwh / km) * 100 : (t.wh_km ? t.wh_km / 10 : 0);
+          const sCoords = Array.isArray(t.start_coords) ? t.start_coords : [t.start_lat, t.start_lon];
+          const eCoords = Array.isArray(t.end_coords) ? t.end_coords : [t.end_lat, t.end_lon];
+
+          return {
+            id: t.id || 'trip_' + (t.date || idx),
+            date: (t.date || ts).slice(0, 10),
+            timeStart: formatLocalTime(t.start_time || t.date || ts),
+            timeEnd: formatLocalTime(t.end_time || t.date || ts),
+            startLat: sCoords[0] || null,
+            startLon: sCoords[1] || null,
+            endLat: eCoords[0] || null,
+            endLon: eCoords[1] || null,
+            startCity: t.start_city || (sCoords[0] ? "Départ..." : "Point A"),
+            endCity: t.end_city || (eCoords[0] ? "Arrivée..." : "Point B"),
+            km: km,
+            batStart: batStart,
+            batEnd: batEnd,
+            batUsed: Math.max(0, batStart - batEnd),
+            kwh: kwh,
+            conso: conso
+          };
+        });
 
         charges = (jsonData.charges || []).map((c, idx) => {
-          const id = c.id || 'chg_' + (c.timestamp || idx);
-          if (!chargeTariffMap[id]) chargeTariffMap[id] = (c.power_kw || 0) > 25 ? 't_suc' : 't_hc';
+          const id = c.id || 'chg_' + (c.date || c.timestamp || idx);
+          if (!chargeTariffMap[id]) chargeTariffMap[id] = (c.power_kw || 0) > 25 ? 't_suc' : 't_hp';
           return {
             id: id,
             date: (c.date || c.timestamp || ts).slice(0, 10),
-            time: (c.timestamp || ts).slice(11, 16),
+            time: formatLocalTime(c.date || c.timestamp || ts),
             kwh: Number(c.energy_added_kwh ?? c.kwh ?? 0),
-            batStart: Number(c.start_battery ?? c.batStart ?? 0),
-            batEnd: Number(c.end_battery ?? c.batEnd ?? 0),
+            batStart: Number(c.start_soc ?? c.start_battery ?? 0),
+            batEnd: Number(c.end_soc ?? c.end_battery ?? 0),
             power: Number(c.power_kw ?? c.power ?? 0)
           };
         });
@@ -728,7 +754,9 @@
 
       if (isLiveData) {
         const badge = document.getElementById('syncBadge');
-        badge.innerHTML = `<i data-lucide="check-circle-2" style="width:12px;height:12px;"></i> En ligne`;
+        const timeStr = formatLocalTime(lastSyncIso);
+        const stateLabel = vehicleStateStr === 'online' ? 'En ligne' : 'En veille';
+        badge.innerHTML = `<i data-lucide="check-circle-2" style="width:12px;height:12px;"></i> ${stateLabel}${timeStr ? ' • ' + timeStr : ''}`;
         badge.classList.add('ok');
       }
     } catch (e) {
@@ -762,8 +790,8 @@
         trips.push({
           id: 'trip_' + i,
           date: curr.timestamp.slice(0, 10),
-          timeStart: prev.timestamp.slice(11, 16),
-          timeEnd: curr.timestamp.slice(11, 16),
+          timeStart: formatLocalTime(prev.timestamp),
+          timeEnd: formatLocalTime(curr.timestamp),
           startLat: prev.lat, startLon: prev.lon,
           endLat: curr.lat, endLon: curr.lon,
           startCity: sk && cityCache[sk] ? cityCache[sk] : "Départ...",
@@ -783,12 +811,12 @@
           : ((deltaBat / 100) * BAT_CAPACITY);
         const id = 'chg_' + curr.timestamp;
         const isSuc = (curr.charger_power_kw || 0) > 25;
-        if (!chargeTariffMap[id]) chargeTariffMap[id] = isSuc ? 't_suc' : 't_hc';
+        if (!chargeTariffMap[id]) chargeTariffMap[id] = isSuc ? 't_suc' : 't_hp';
 
         charges.push({
           id: id,
           date: curr.timestamp.slice(0, 10),
-          time: curr.timestamp.slice(11, 16),
+          time: formatLocalTime(curr.timestamp),
           kwh: addedKwh,
           batStart: prev.battery_level,
           batEnd: curr.battery_level,
@@ -799,9 +827,9 @@
   }
 
   function getChargeCost(chg) {
-    const tId = chargeTariffMap[chg.id] || 't_hc';
+    const tId = chargeTariffMap[chg.id] || 't_hp';
     const tariff = tariffs.find(t => t.id === tId) || tariffs[0];
-    return chg.kwh * (tariff ? tariff.price : 0.16);
+    return chg.kwh * (tariff ? tariff.price : 0.20);
   }
 
   function renderAll() {
@@ -838,7 +866,7 @@
     document.getElementById('kpiCost100').textContent = totalKm > 0 ? `Soit ${((totalChargeCost / totalKm) * 100).toFixed(2)} €/100 km` : 'Soit -- €/100 km';
 
     if (charges.length > 0 && latest) {
-      const lastChg = charges[charges.length - 1];
+      const lastChg = charges[0];
       const tripsSince = trips.filter(t => t.date >= lastChg.date);
       const kmSince = tripsSince.reduce((s, t) => s + t.km, 0);
       const batDiff = Math.max(0, lastChg.batEnd - latest.battery_level);
@@ -855,10 +883,10 @@
     consoChartInstance = new Chart(ctx1, {
       type: 'line',
       data: {
-        labels: trips.map(t => `${t.date.slice(5)}`),
+        labels: [...trips].reverse().map(t => `${t.date.slice(5)}`),
         datasets: [{
           label: 'kWh / 100 km',
-          data: trips.map(t => t.conso.toFixed(1)),
+          data: [...trips].reverse().map(t => t.conso.toFixed(1)),
           borderColor: '#1d4ed8',
           backgroundColor: 'rgba(29, 78, 216, 0.12)',
           tension: 0.3,
@@ -881,7 +909,7 @@
     batChartInstance = new Chart(ctx2, {
       type: 'line',
       data: {
-        labels: rawLogs.map(l => l.timestamp.slice(5, 16).replace('T', ' ')),
+        labels: rawLogs.map(l => `${l.timestamp.slice(5, 10)} ${formatLocalTime(l.timestamp)}`),
         datasets: [{
           label: 'Batterie (%)',
           data: rawLogs.map(l => l.battery_level),
@@ -958,7 +986,7 @@
       return;
     }
 
-    list.innerHTML = [...filtered].reverse().map(t => {
+    list.innerHTML = filtered.map(t => {
       const isChecked = selectedTripIds.has(t.id);
       return `
         <div class="trip-row ${isChecked ? 'checked' : ''}" onclick="toggleTripSelection('${t.id}')">
@@ -1018,7 +1046,7 @@
       return;
     }
 
-    cList.innerHTML = [...charges].reverse().map(c => {
+    cList.innerHTML = charges.map(c => {
       const selectedTid = chargeTariffMap[c.id] || tariffs[0].id;
       const cost = getChargeCost(c);
       const optionsHtml = tariffs.map(t =>
@@ -1035,7 +1063,7 @@
             <span style="color:var(--green)">${cost.toFixed(2)} €</span>
           </div>
           <div style="font-size:0.74rem; color:var(--muted); margin-bottom:7px;">
-            Batterie : ${c.batStart}% → ${c.batEnd}% • Puissance : ${c.power} kW
+            Batterie : ${c.batStart}% → ${c.batEnd}% • Heure : ${c.time}
           </div>
           <select onchange="assignTariffToCharge('${c.id}', this.value)">${optionsHtml}</select>
         </div>
