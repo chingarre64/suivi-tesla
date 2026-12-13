@@ -1,0 +1,179 @@
+import os
+import json
+import time
+import urllib.request
+import urllib.parse
+from datetime import datetime
+
+CLIENT_ID = os.environ.get("TESLA_CLIENT_ID", "").strip()
+CLIENT_SECRET = os.environ.get("TESLA_CLIENT_SECRET", "").strip()
+AUTH_CODE = os.environ.get("TESLA_AUTH_CODE", "").strip()
+REDIRECT_URI = "https://chingarre64.github.io/suivi-tesla/"
+
+AUTH_URL = "https://fleet-auth.prd.vn.cloud.tesla.com/oauth2/v3/token"
+API_BASE = "https://fleet-api.prd.eu.vn.cloud.tesla.com"
+
+TOKEN_FILE = "token.json"
+DATA_FILE = "data.json"
+
+
+def post_form(url, data):
+    encoded = urllib.parse.urlencode(data).encode("utf-8")
+    req = urllib.request.Request(
+        url,
+        data=encoded,
+        headers={"Content-Type": "application/x-www-form-urlencoded"},
+        method="POST",
+    )
+    with urllib.request.urlopen(req, timeout=30) as resp:
+        return json.loads(resp.read().decode("utf-8"))
+
+
+def get_json(url, access_token):
+    req = urllib.request.Request(
+        url,
+        headers={
+            "Authorization": f"Bearer {access_token}",
+            "Content-Type": "application/json",
+        },
+        method="GET",
+    )
+    with urllib.request.urlopen(req, timeout=30) as resp:
+        return json.loads(resp.read().decode("utf-8"))
+
+
+def get_tokens():
+    if os.path.exists(TOKEN_FILE):
+        with open(TOKEN_FILE, "r", encoding="utf-8") as f:
+            saved = json.load(f)
+        refresh_token = saved.get("refresh_token")
+        if refresh_token:
+            res = post_form(
+                AUTH_URL,
+                {
+                    "grant_type": "refresh_token",
+                    "client_id": CLIENT_ID,
+                    "refresh_token": refresh_token,
+                },
+            )
+            with open(TOKEN_FILE, "w", encoding="utf-8") as f:
+                json.dump(res, f, indent=2)
+            return res["access_token"]
+
+    if not AUTH_CODE:
+        raise RuntimeError("Aucun token.json ni TESLA_AUTH_CODE disponible.")
+
+    res = post_form(
+        AUTH_URL,
+        {
+            "grant_type": "authorization_code",
+            "client_id": CLIENT_ID,
+            "client_secret": CLIENT_SECRET,
+            "code": AUTH_CODE,
+            "audience": API_BASE,
+            "redirect_uri": REDIRECT_URI,
+        },
+    )
+    with open(TOKEN_FILE, "w", encoding="utf-8") as f:
+        json.dump(res, f, indent=2)
+    return res["access_token"]
+
+
+def load_data():
+    if os.path.exists(DATA_FILE):
+        with open(DATA_FILE, "r", encoding="utf-8") as f:
+            return json.load(f)
+    return {
+        "updated_at": None,
+        "vehicle": {"name": "Model Y", "state": "unknown", "battery": 0, "odometer": 0},
+        "trips": [],
+        "charges": [],
+        "last_snapshot": None,
+    }
+
+
+def main():
+    access_token = get_tokens()
+    vehicles = get_json(f"{API_BASE}/api/1/vehicles", access_token).get("response", [])
+    if not vehicles:
+        raise RuntimeError("Aucun véhicule trouvé sur le compte Tesla.")
+
+    v = vehicles[0]
+    vid = v["id"]
+    state = v.get("state", "asleep")
+    data = load_data()
+    now_iso = datetime.utcnow().strftime("%Y-%m-%dT%H:%M:%SZ")
+    data["updated_at"] = now_iso
+    data["vehicle"]["name"] = v.get("display_name") or "Model Y"
+    data["vehicle"]["state"] = state
+
+    # Ne pas réveiller la voiture si elle dort afin de préserver la batterie 12V/HT
+    if state != "online":
+        with open(DATA_FILE, "w", encoding="utf-8") as f:
+            json.dump(data, f, indent=2, ensure_ascii=False)
+        print(f"Véhicule en veille ({state}). Jeton renouvelé et état sauvegardé.")
+        return
+
+    vdata = get_json(f"{API_BASE}/api/1/vehicles/{vid}/vehicle_data", access_token).get("response", {})
+    charge = vdata.get("charge_state", {})
+    drive = vdata.get("drive_state", {})
+    vstate = vdata.get("vehicle_state", {})
+
+    odo_km = round(vstate.get("odometer", 0) * 1.609344, 1)
+    soc = charge.get("battery_level", 0)
+    charging_state = charge.get("charging_state", "Disconnected")
+    energy_added = charge.get("charge_energy_added", 0.0)
+    lat = drive.get("latitude")
+    lon = drive.get("longitude")
+
+    data["vehicle"]["battery"] = soc
+    data["vehicle"]["odometer"] = odo_km
+
+    prev = data.get("last_snapshot")
+    if prev:
+        dist = round(odo_km - prev.get("odometer", odo_km), 1)
+        soc_diff = prev.get("battery", soc) - soc
+        if dist >= 1.0 and charging_state != "Charging":
+            kwh_est = round(max(soc_diff, 0) * 0.60, 2)
+            wh_km = round((kwh_est * 1000) / dist) if dist > 0 else 0
+            data["trips"].insert(0, {
+                "date": now_iso,
+                "distance_km": dist,
+                "start_soc": prev.get("battery"),
+                "end_soc": soc,
+                "energy_kwh": kwh_est,
+                "wh_km": wh_km,
+                "start_coords": [prev.get("lat"), prev.get("lon")],
+                "end_coords": [lat, lon],
+            })
+        elif charging_state in ("Charging", "Complete") and energy_added > 0.2:
+            if not data["charges"] or data["charges"][0].get("status") != "Charging":
+                data["charges"].insert(0, {
+                    "date": now_iso,
+                    "status": charging_state,
+                    "start_soc": prev.get("battery"),
+                    "end_soc": soc,
+                    "energy_added_kwh": round(energy_added, 2),
+                    "cost_eur": round(energy_added * 0.20, 2),
+                })
+            else:
+                data["charges"][0]["status"] = charging_state
+                data["charges"][0]["end_soc"] = soc
+                data["charges"][0]["energy_added_kwh"] = round(energy_added, 2)
+                data["charges"][0]["cost_eur"] = round(energy_added * 0.20, 2)
+
+    data["last_snapshot"] = {
+        "timestamp": now_iso,
+        "odometer": odo_km,
+        "battery": soc,
+        "lat": lat,
+        "lon": lon,
+    }
+
+    with open(DATA_FILE, "w", encoding="utf-8") as f:
+        json.dump(data, f, indent=2, ensure_ascii=False)
+    print(f"Données mises à jour : {odo_km} km, {soc}% batterie.")
+
+
+if __name__ == "__main__":
+    main()
