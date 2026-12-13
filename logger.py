@@ -1,8 +1,8 @@
 import os
 import json
-import time
 import urllib.request
 import urllib.parse
+import urllib.error
 from datetime import datetime
 
 CLIENT_ID = os.environ.get("TESLA_CLIENT_ID", "").strip()
@@ -22,11 +22,18 @@ def post_form(url, data):
     req = urllib.request.Request(
         url,
         data=encoded,
-        headers={"Content-Type": "application/x-www-form-urlencoded"},
+        headers={
+            "Content-Type": "application/x-www-form-urlencoded",
+            "User-Agent": "SuiviModelY/1.0",
+        },
         method="POST",
     )
-    with urllib.request.urlopen(req, timeout=30) as resp:
-        return json.loads(resp.read().decode("utf-8"))
+    try:
+        with urllib.request.urlopen(req, timeout=30) as resp:
+            return json.loads(resp.read().decode("utf-8"))
+    except urllib.error.HTTPError as e:
+        err_body = e.read().decode("utf-8", errors="replace")
+        raise RuntimeError(f"Erreur Tesla HTTP {e.code} sur {url} : {err_body}") from e
 
 
 def get_json(url, access_token):
@@ -35,11 +42,16 @@ def get_json(url, access_token):
         headers={
             "Authorization": f"Bearer {access_token}",
             "Content-Type": "application/json",
+            "User-Agent": "SuiviModelY/1.0",
         },
         method="GET",
     )
-    with urllib.request.urlopen(req, timeout=30) as resp:
-        return json.loads(resp.read().decode("utf-8"))
+    try:
+        with urllib.request.urlopen(req, timeout=30) as resp:
+            return json.loads(resp.read().decode("utf-8"))
+    except urllib.error.HTTPError as e:
+        err_body = e.read().decode("utf-8", errors="replace")
+        raise RuntimeError(f"Erreur API Tesla HTTP {e.code} sur {url} : {err_body}") from e
 
 
 def get_tokens():
@@ -107,7 +119,6 @@ def main():
     data["vehicle"]["name"] = v.get("display_name") or "Model Y"
     data["vehicle"]["state"] = state
 
-    # Ne pas réveiller la voiture si elle dort afin de préserver la batterie 12V/HT
     if state != "online":
         with open(DATA_FILE, "w", encoding="utf-8") as f:
             json.dump(data, f, indent=2, ensure_ascii=False)
