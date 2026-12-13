@@ -1,0 +1,36 @@
+name: Synchronisation Tesla Model Y
+
+on:
+  schedule:
+    - cron: '*/30 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Récupérer le dépôt
+        uses: actions/checkout@v4
+
+      - name: Configurer Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Exécuter la collecte Tesla Fleet API
+        env:
+          TESLA_CLIENT_ID: ${{ secrets.TESLA_CLIENT_ID }}
+          TESLA_CLIENT_SECRET: ${{ secrets.TESLA_CLIENT_SECRET }}
+          TESLA_AUTH_CODE: ${{ secrets.TESLA_AUTH_CODE }}
+        run: python logger.py
+
+      - name: Enregistrer les données et le jeton
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add data.json token.json
+          git diff --staged --quiet || git commit -m "Mise à jour automatique Tesla"
+          git push
