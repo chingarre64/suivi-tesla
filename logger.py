@@ -14,6 +14,7 @@ else:
     AUTH_CODE = RAW_AUTH
 
 REDIRECT_URI = "https://chingarre64.github.io/suivi-tesla/"
+DEFAULT_TARIFF_EUR = 0.20
 
 TOKEN_URLS = [
     "https://auth.tesla.com/oauth2/v3/token",
@@ -61,6 +62,33 @@ def get_json(url, access_token):
     except urllib.error.HTTPError as e:
         err_body = e.read().decode("utf-8", errors="replace")
         raise RuntimeError(f"HTTP {e.code} sur {url} : {err_body}") from e
+
+
+def get_city_name(lat, lon):
+    if lat is None or lon is None:
+        return "Position inconnue"
+    try:
+        url = f"https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat={lat}&lon={lon}&zoom=12&accept-language=fr"
+        req = urllib.request.Request(
+            url,
+            headers={"User-Agent": "SuiviModelY-PersonalTracker/1.0"},
+            method="GET",
+        )
+        with urllib.request.urlopen(req, timeout=10) as resp:
+            res = json.loads(resp.read().decode("utf-8"))
+            addr = res.get("address", {})
+            city = (
+                addr.get("city")
+                or addr.get("town")
+                or addr.get("village")
+                or addr.get("municipality")
+                or addr.get("suburb")
+            )
+            if city:
+                return city
+    except Exception as e:
+        print(f"Géocodage ignoré : {e}")
+    return f"{round(lat, 3)}, {round(lon, 3)}"
 
 
 def exchange_with_fallback(payload):
@@ -161,6 +189,8 @@ def main():
         if dist >= 1.0 and charging_state != "Charging":
             kwh_est = round(max(soc_diff, 0) * 0.60, 2)
             wh_km = round((kwh_est * 1000) / dist) if dist > 0 else 0
+            start_city = get_city_name(prev.get("lat"), prev.get("lon"))
+            end_city = get_city_name(lat, lon)
             data["trips"].insert(0, {
                 "date": now_iso,
                 "distance_km": dist,
@@ -168,6 +198,8 @@ def main():
                 "end_soc": soc,
                 "energy_kwh": kwh_est,
                 "wh_km": wh_km,
+                "start_city": start_city,
+                "end_city": end_city,
                 "start_coords": [prev.get("lat"), prev.get("lon")],
                 "end_coords": [lat, lon],
             })
@@ -179,13 +211,14 @@ def main():
                     "start_soc": prev.get("battery"),
                     "end_soc": soc,
                     "energy_added_kwh": round(energy_added, 2),
-                    "cost_eur": round(energy_added * 0.20, 2),
+                    "tariff": "Maison",
+                    "cost_eur": round(energy_added * DEFAULT_TARIFF_EUR, 2),
                 })
             else:
                 data["charges"][0]["status"] = charging_state
                 data["charges"][0]["end_soc"] = soc
                 data["charges"][0]["energy_added_kwh"] = round(energy_added, 2)
-                data["charges"][0]["cost_eur"] = round(energy_added * 0.20, 2)
+                data["charges"][0]["cost_eur"] = round(energy_added * DEFAULT_TARIFF_EUR, 2)
 
     data["last_snapshot"] = {
         "timestamp": now_iso,
