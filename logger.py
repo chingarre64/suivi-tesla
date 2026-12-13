@@ -7,7 +7,12 @@ from datetime import datetime
 
 CLIENT_ID = os.environ.get("TESLA_CLIENT_ID", "").strip()
 CLIENT_SECRET = os.environ.get("TESLA_CLIENT_SECRET", "").strip()
-AUTH_CODE = os.environ.get("TESLA_AUTH_CODE", "").strip()
+RAW_AUTH = os.environ.get("TESLA_AUTH_CODE", "").strip()
+if "code=" in RAW_AUTH:
+    AUTH_CODE = urllib.parse.parse_qs(urllib.parse.urlparse(RAW_AUTH).query).get("code", [""])[0].strip()
+else:
+    AUTH_CODE = RAW_AUTH
+
 REDIRECT_URI = "https://chingarre64.github.io/suivi-tesla/"
 
 TOKEN_URLS = [
