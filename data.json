@@ -1,0 +1,18 @@
+{
+  "updated_at": "2026-12-13T09:46:52Z",
+  "vehicle": {
+    "name": "Model Y",
+    "state": "online",
+    "battery": 32,
+    "odometer": 294.9
+  },
+  "trips": [],
+  "charges": [],
+  "last_snapshot": {
+    "timestamp": "2026-12-13T09:46:52Z",
+    "odometer": 294.9,
+    "battery": 32,
+    "lat": null,
+    "lon": null
+  }
+}
