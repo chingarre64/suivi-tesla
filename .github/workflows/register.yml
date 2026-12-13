@@ -1,0 +1,32 @@
+name: Enregistrement Région EU Tesla
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  register:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Générer et publier la clé publique Tesla
+        run: |
+          python register.py
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add .well-known/appspecific/com.tesla.3p.public-key.pem
+          git diff --staged --quiet || git commit -m "Ajout clé publique Tesla Fleet API"
+          git push
+
+      - name: Attendre le déploiement GitHub Pages
+        run: sleep 45
+
+      - name: Enregistrer le domaine sur Tesla EU
+        env:
+          TESLA_CLIENT_ID: ${{ secrets.TESLA_CLIENT_ID }}
+          TESLA_CLIENT_SECRET: ${{ secrets.TESLA_CLIENT_SECRET }}
+          DO_REGISTER: "1"
+        run: python register.py
