@@ -1,8 +1,8 @@
 {
-  "updated_at": "2026-12-13T12:40:05Z",
+  "updated_at": "2026-12-13T14:31:05Z",
   "vehicle": {
     "name": "Model Y",
-    "state": "online",
+    "state": "offline",
     "battery": 35,
     "odometer": 295.1
   },
