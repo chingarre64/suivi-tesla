@@ -1,9 +1,9 @@
 name: Synchronisation Tesla Model Y
 
 on:
-  schedule:
-    - cron: '*/30 * * * *'
   workflow_dispatch:
+  schedule:
+    - cron: '*/15 * * * *'
 
 permissions:
   contents: write
@@ -12,25 +12,31 @@ jobs:
   sync:
     runs-on: ubuntu-latest
     steps:
-      - name: Récupérer le dépôt
+      - name: Récupération du dépôt
         uses: actions/checkout@v4
 
-      - name: Configurer Python
+      - name: Installation de Python
         uses: actions/setup-python@v5
         with:
           python-version: '3.11'
 
-      - name: Exécuter la collecte Tesla Fleet API
+      - name: Installation des dépendances
+        run: |
+          pip install requests cryptography
+
+      - name: Interrogation de l'API Tesla
         env:
           TESLA_CLIENT_ID: ${{ secrets.TESLA_CLIENT_ID }}
           TESLA_CLIENT_SECRET: ${{ secrets.TESLA_CLIENT_SECRET }}
-          TESLA_AUTH_CODE: ${{ secrets.TESLA_AUTH_CODE }}
-        run: python logger.py
-
-      - name: Enregistrer les données et le jeton
+          TESLA_REFRESH_TOKEN: ${{ secrets.TESLA_REFRESH_TOKEN }}
+          TESLA_VIN: ${{ secrets.TESLA_VIN }}
+          TESLA_PRIVATE_KEY: ${{ secrets.TESLA_PRIVATE_KEY }}
         run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add data.json token.json
-          git diff --staged --quiet || git commit -m "Mise à jour automatique Tesla"
-          git push
+          python logger.py
+
+      - name: Sauvegarde des données
+        run: |
+          git config --local user.email "github-actions[bot]@users.noreply.github.com"
+          git config --local user.name "github-actions[bot]"
+          git add data.json
+          git diff --quiet && git diff --staged --quiet || (git commit -m "Mise à jour télémétrie Tesla" && git push)
