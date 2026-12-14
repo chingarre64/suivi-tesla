@@ -1,12 +1,30 @@
 {
-  "updated_at": "2026-12-14T06:30:48Z",
+  "updated_at": "2026-12-14T06:45:38Z",
   "vehicle": {
     "name": "Model Y",
     "state": "online",
-    "battery": 34,
-    "odometer": 298.7
+    "battery": 32,
+    "odometer": 308.7
   },
   "trips": [
+    {
+      "date": "2026-12-14T06:45:38Z",
+      "distance_km": 10.0,
+      "start_soc": 34,
+      "end_soc": 32,
+      "energy_kwh": 1.2,
+      "wh_km": 120,
+      "start_city": "Position inconnue",
+      "end_city": "Position inconnue",
+      "start_coords": [
+        null,
+        null
+      ],
+      "end_coords": [
+        null,
+        null
+      ]
+    },
     {
       "date": "2026-12-14T06:30:48Z",
       "distance_km": 3.6,
@@ -37,9 +55,9 @@
     }
   ],
   "last_snapshot": {
-    "timestamp": "2026-12-14T06:30:48Z",
-    "odometer": 298.7,
-    "battery": 34,
+    "timestamp": "2026-12-14T06:45:38Z",
+    "odometer": 308.7,
+    "battery": 32,
     "lat": null,
     "lon": null
   }
