@@ -6,11 +6,13 @@ import urllib.parse
 import urllib.error
 from datetime import datetime, timezone
 
-# Lecture compatible avec les anciens et nouveaux noms de secrets GitHub
-CLIENT_ID = (os.environ.get("TESLA_CLIENT_ID") or os.environ.get("CLIENT_ID") or "").strip()
-CLIENT_SECRET = (os.environ.get("TESLA_CLIENT_SECRET") or os.environ.get("CLIENT_SECRET") or "").strip()
-AUTH_CODE = (os.environ.get("TESLA_AUTH_CODE") or os.environ.get("AUTH_CODE") or os.environ.get("CODE") or "").strip()
-REDIRECT_URI = (os.environ.get("TESLA_REDIRECT_URI") or os.environ.get("REDIRECT_URI") or "https://chingarre64.github.io/suivi-tesla/").strip()
+# Noms exacts des secrets présents dans ton workflow GitHub Actions
+CLIENT_ID = os.environ.get("TESLA_CLIENT_ID", "").strip()
+CLIENT_SECRET = os.environ.get("TESLA_CLIENT_SECRET", "").strip()
+REFRESH_TOKEN_SECRET = os.environ.get("TESLA_REFRESH_TOKEN", "").strip()
+VIN_SECRET = os.environ.get("TESLA_VIN", "").strip()
+AUTH_CODE = os.environ.get("TESLA_AUTH_CODE", "").strip()
+REDIRECT_URI = "https://chingarre64.github.io/suivi-tesla/"
 
 API_BASE = "https://fleet-api.prd.eu.vn.cloud.tesla.com"
 TOKEN_URL = "https://fleet-auth.prd.vn.cloud.tesla.com/oauth2/v3/token"
@@ -19,7 +21,7 @@ TOKEN_FILE = "token.json"
 DATA_FILE = "data.json"
 STATE_FILE = "state.json"
 
-TARIF_KWH = 0.17  # €/kWh par défaut (heures creuses / domicile)
+TARIF_KWH = 0.17
 
 
 def load_json(path, default):
@@ -66,22 +68,35 @@ def get_valid_token():
     token_data = load_json(TOKEN_FILE, {})
     now = time.time()
 
+    # 1. Jeton d'accès encore valide dans token.json
     if token_data.get("access_token") and token_data.get("expires_at", 0) > now + 300:
         return token_data["access_token"]
 
+    # 2. Rafraîchissement via token.json puis via le secret TESLA_REFRESH_TOKEN
+    candidates = []
     if token_data.get("refresh_token"):
+        candidates.append(("token.json", token_data["refresh_token"]))
+    if REFRESH_TOKEN_SECRET and REFRESH_TOKEN_SECRET != token_data.get("refresh_token"):
+        candidates.append(("TESLA_REFRESH_TOKEN", REFRESH_TOKEN_SECRET))
+
+    for source_name, r_token in candidates:
         try:
             res = post_form(TOKEN_URL, {
                 "grant_type": "refresh_token",
                 "client_id": CLIENT_ID,
-                "refresh_token": token_data["refresh_token"],
+                "refresh_token": r_token,
             })
             res["expires_at"] = now + res.get("expires_in", 28800)
             save_json(TOKEN_FILE, res)
+            print(f"Jeton rafraîchi avec succès depuis {source_name}.")
             return res["access_token"]
+        except urllib.error.HTTPError as e:
+            body = e.read().decode("utf-8", errors="ignore")
+            print(f"Échec refresh via {source_name} (HTTP {e.code}) : {body}")
         except Exception as e:
-            print(f"Erreur rafraîchissement token : {e}")
+            print(f"Échec refresh via {source_name} : {e}")
 
+    # 3. Secours via TESLA_AUTH_CODE si renseigné
     if AUTH_CODE:
         res = post_form(TOKEN_URL, {
             "grant_type": "authorization_code",
@@ -93,10 +108,12 @@ def get_valid_token():
         })
         res["expires_at"] = now + res.get("expires_in", 28800)
         save_json(TOKEN_FILE, res)
+        print("Nouveau jeton généré depuis TESLA_AUTH_CODE.")
         return res["access_token"]
 
-    present_keys = [k for k in os.environ.keys() if "TESLA" in k or "CLIENT" in k or "CODE" in k or "AUTH" in k]
-    raise RuntimeError(f"Aucun jeton valide ni code d'autorisation trouvé. Variables visibles : {present_keys}")
+    raise RuntimeError(
+        "Le secret TESLA_REFRESH_TOKEN a déjà été utilisé/expiré (401) et aucun TESLA_AUTH_CODE n'est défini."
+    )
 
 
 def reverse_geocode(lat, lon):
@@ -162,6 +179,12 @@ def main():
         return
 
     vehicle = vehicles[0]
+    if VIN_SECRET:
+        for v in vehicles:
+            if v.get("vin") == VIN_SECRET:
+                vehicle = v
+                break
+
     vid = vehicle["id"]
     state_str = vehicle.get("state", "asleep")
 
