@@ -1,49 +1,52 @@
 import os
 import json
+import time
 import urllib.request
 import urllib.parse
 import urllib.error
-from datetime import datetime
+from datetime import datetime, timezone
 
+# Configuration via les secrets GitHub
 CLIENT_ID = os.environ.get("TESLA_CLIENT_ID", "").strip()
 CLIENT_SECRET = os.environ.get("TESLA_CLIENT_SECRET", "").strip()
-RAW_AUTH = os.environ.get("TESLA_AUTH_CODE", "").strip()
-if "code=" in RAW_AUTH:
-    AUTH_CODE = urllib.parse.parse_qs(urllib.parse.urlparse(RAW_AUTH).query).get("code", [""])[0].strip()
-else:
-    AUTH_CODE = RAW_AUTH
+AUTH_CODE = os.environ.get("TESLA_AUTH_CODE", "").strip()
+REDIRECT_URI = os.environ.get("TESLA_REDIRECT_URI", "https://chingarre64.github.io/suivi-tesla/").strip()
 
-REDIRECT_URI = "https://chingarre64.github.io/suivi-tesla/"
-DEFAULT_TARIFF_EUR = 0.20
-
-TOKEN_URLS = [
-    "https://auth.tesla.com/oauth2/v3/token",
-    "https://fleet-auth.prd.eu.vn.cloud.tesla.com/oauth2/v3/token",
-    "https://fleet-auth.prd.vn.cloud.tesla.com/oauth2/v3/token",
-]
 API_BASE = "https://fleet-api.prd.eu.vn.cloud.tesla.com"
+TOKEN_URL = "https://fleet-auth.prd.vn.cloud.tesla.com/oauth2/v3/token"
 
 TOKEN_FILE = "token.json"
 DATA_FILE = "data.json"
+STATE_FILE = "state.json"
+
+TARIF_KWH = 0.17  # €/kWh par défaut (heures creuses / domicile)
 
 
-def post_form(url, data):
-    encoded = urllib.parse.urlencode(data).encode("utf-8")
+def load_json(path, default):
+    if os.path.exists(path):
+        try:
+            with open(path, "r", encoding="utf-8") as f:
+                return json.load(f)
+        except Exception:
+            pass
+    return default
+
+
+def save_json(path, data):
+    with open(path, "w", encoding="utf-8") as f:
+        json.dump(data, f, ensure_ascii=False, indent=2)
+
+
+def post_form(url, params):
+    encoded = urllib.parse.urlencode(params).encode("utf-8")
     req = urllib.request.Request(
         url,
         data=encoded,
-        headers={
-            "Content-Type": "application/x-www-form-urlencoded",
-            "User-Agent": "SuiviModelY/1.0",
-        },
+        headers={"Content-Type": "application/x-www-form-urlencoded"},
         method="POST",
     )
-    try:
-        with urllib.request.urlopen(req, timeout=30) as resp:
-            return json.loads(resp.read().decode("utf-8"))
-    except urllib.error.HTTPError as e:
-        err_body = e.read().decode("utf-8", errors="replace")
-        raise RuntimeError(f"HTTP {e.code} sur {url} : {err_body}") from e
+    with urllib.request.urlopen(req, timeout=20) as resp:
+        return json.loads(resp.read().decode("utf-8"))
 
 
 def get_json(url, access_token):
@@ -52,185 +55,268 @@ def get_json(url, access_token):
         headers={
             "Authorization": f"Bearer {access_token}",
             "Content-Type": "application/json",
-            "User-Agent": "SuiviModelY/1.0",
         },
         method="GET",
     )
-    try:
-        with urllib.request.urlopen(req, timeout=30) as resp:
-            return json.loads(resp.read().decode("utf-8"))
-    except urllib.error.HTTPError as e:
-        err_body = e.read().decode("utf-8", errors="replace")
-        raise RuntimeError(f"HTTP {e.code} sur {url} : {err_body}") from e
+    with urllib.request.urlopen(req, timeout=20) as resp:
+        return json.loads(resp.read().decode("utf-8"))
 
 
-def get_city_name(lat, lon):
+def get_valid_token():
+    token_data = load_json(TOKEN_FILE, {})
+    now = time.time()
+
+    if token_data.get("access_token") and token_data.get("expires_at", 0) > now + 300:
+        return token_data["access_token"]
+
+    if token_data.get("refresh_token"):
+        try:
+            res = post_form(TOKEN_URL, {
+                "grant_type": "refresh_token",
+                "client_id": CLIENT_ID,
+                "refresh_token": token_data["refresh_token"],
+            })
+            res["expires_at"] = now + res.get("expires_in", 28800)
+            save_json(TOKEN_FILE, res)
+            return res["access_token"]
+        except Exception as e:
+            print(f"Erreur rafraîchissement token : {e}")
+
+    if AUTH_CODE:
+        res = post_form(TOKEN_URL, {
+            "grant_type": "authorization_code",
+            "client_id": CLIENT_ID,
+            "client_secret": CLIENT_SECRET,
+            "code": AUTH_CODE,
+            "redirect_uri": REDIRECT_URI,
+            "audience": API_BASE,
+        })
+        res["expires_at"] = now + res.get("expires_in", 28800)
+        save_json(TOKEN_FILE, res)
+        return res["access_token"]
+
+    raise RuntimeError("Aucun jeton valide ni TESLA_AUTH_CODE disponible.")
+
+
+def reverse_geocode(lat, lon):
     if lat is None or lon is None:
         return "Position inconnue"
     try:
-        url = f"https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat={lat}&lon={lon}&zoom=12&accept-language=fr"
+        url = (
+            f"https://nominatim.openstreetmap.org/reverse?format=jsonv2"
+            f"&lat={lat}&lon={lon}&zoom=14&addressdetails=1"
+        )
         req = urllib.request.Request(
             url,
-            headers={"User-Agent": "SuiviModelY-PersonalTracker/1.0"},
-            method="GET",
+            headers={"User-Agent": "SuiviTeslaModelY/1.0 (github.com/chingarre64/suivi-tesla)"},
         )
         with urllib.request.urlopen(req, timeout=10) as resp:
-            res = json.loads(resp.read().decode("utf-8"))
-            addr = res.get("address", {})
-            city = (
-                addr.get("city")
-                or addr.get("town")
-                or addr.get("village")
-                or addr.get("municipality")
-                or addr.get("suburb")
-            )
-            if city:
-                return city
+            info = json.loads(resp.read().decode("utf-8"))
+        addr = info.get("address", {})
+        city = (
+            addr.get("city")
+            or addr.get("town")
+            or addr.get("village")
+            or addr.get("municipality")
+            or addr.get("suburb")
+        )
+        return city if city else f"{round(lat, 3)}, {round(lon, 3)}"
     except Exception as e:
-        print(f"Géocodage ignoré : {e}")
-    return f"{round(lat, 3)}, {round(lon, 3)}"
+        print(f"Erreur géocodage : {e}")
+        return f"{round(lat, 3)}, {round(lon, 3)}"
 
 
-def exchange_with_fallback(payload):
-    last_err = None
-    for url in TOKEN_URLS:
-        try:
-            return post_form(url, payload)
-        except Exception as e:
-            last_err = e
-            print(f"Tentative sur {url} échouée : {e}")
-    raise last_err
-
-
-def get_tokens():
-    if os.path.exists(TOKEN_FILE):
-        with open(TOKEN_FILE, "r", encoding="utf-8") as f:
-            saved = json.load(f)
-        refresh_token = saved.get("refresh_token")
-        if refresh_token:
-            res = exchange_with_fallback({
-                "grant_type": "refresh_token",
-                "client_id": CLIENT_ID,
-                "refresh_token": refresh_token,
-            })
-            with open(TOKEN_FILE, "w", encoding="utf-8") as f:
-                json.dump(res, f, indent=2)
-            return res["access_token"]
-
-    if not AUTH_CODE:
-        raise RuntimeError("Aucun token.json ni code d'autorisation fourni.")
-
-    res = exchange_with_fallback({
-        "grant_type": "authorization_code",
-        "client_id": CLIENT_ID,
-        "client_secret": CLIENT_SECRET,
-        "code": AUTH_CODE,
-        "audience": API_BASE,
-        "redirect_uri": REDIRECT_URI,
-    })
-    with open(TOKEN_FILE, "w", encoding="utf-8") as f:
-        json.dump(res, f, indent=2)
-    return res["access_token"]
-
-
-def load_data():
-    if os.path.exists(DATA_FILE):
-        with open(DATA_FILE, "r", encoding="utf-8") as f:
-            return json.load(f)
-    return {
-        "updated_at": None,
-        "vehicle": {"name": "Model Y", "state": "unknown", "battery": 0, "odometer": 0},
-        "trips": [],
-        "charges": [],
-        "last_snapshot": None,
-    }
+def extract_coords(vdata):
+    drive = vdata.get("drive_state", {}) or {}
+    loc = vdata.get("location_data", {}) or {}
+    lat = drive.get("latitude") if drive.get("latitude") is not None else loc.get("latitude")
+    lon = drive.get("longitude") if drive.get("longitude") is not None else loc.get("longitude")
+    return lat, lon
 
 
 def main():
-    access_token = get_tokens()
+    access_token = get_valid_token()
+
     vehicles = get_json(f"{API_BASE}/api/1/vehicles", access_token).get("response", [])
     if not vehicles:
-        raise RuntimeError("Aucun véhicule trouvé sur le compte Tesla.")
-
-    v = vehicles[0]
-    vid = v["id"]
-    state = v.get("state", "asleep")
-    data = load_data()
-    now_iso = datetime.utcnow().strftime("%Y-%m-%dT%H:%M:%SZ")
-    data["updated_at"] = now_iso
-    data["vehicle"]["name"] = v.get("display_name") or "Model Y"
-    data["vehicle"]["state"] = state
-
-    if state != "online":
-        with open(DATA_FILE, "w", encoding="utf-8") as f:
-            json.dump(data, f, indent=2, ensure_ascii=False)
-        print(f"Véhicule en veille ({state}). Jeton renouvelé et état sauvegardé.")
+        print("Aucun véhicule trouvé sur le compte.")
         return
 
-    vdata = get_json(f"{API_BASE}/api/1/vehicles/{vid}/vehicle_data", access_token).get("response", {})
-    charge = vdata.get("charge_state", {})
-    drive = vdata.get("drive_state", {})
-    vstate = vdata.get("vehicle_state", {})
+    vehicle = vehicles[0]
+    vid = vehicle["id"]
+    state_str = vehicle.get("state", "asleep")
 
-    odo_km = round(vstate.get("odometer", 0) * 1.609344, 1)
-    soc = charge.get("battery_level", 0)
-    charging_state = charge.get("charging_state", "Disconnected")
-    energy_added = charge.get("charge_energy_added", 0.0)
-    lat = drive.get("latitude")
-    lon = drive.get("longitude")
+    now_iso = datetime.now(timezone.utc).astimezone().strftime("%Y-%m-%d %H:%M")
+    now_date = datetime.now(timezone.utc).astimezone().strftime("%Y-%m-%d")
+    now_time = datetime.now(timezone.utc).astimezone().strftime("%H:%M")
 
-    data["vehicle"]["battery"] = soc
-    data["vehicle"]["odometer"] = odo_km
+    data = load_json(DATA_FILE, {
+        "vehicle": {},
+        "trips": [],
+        "charges": [],
+    })
+    state = load_json(STATE_FILE, {})
 
-    prev = data.get("last_snapshot")
-    if prev:
-        dist = round(odo_km - prev.get("odometer", odo_km), 1)
-        soc_diff = prev.get("battery", soc) - soc
-        if dist >= 1.0 and charging_state != "Charging":
-            kwh_est = round(max(soc_diff, 0) * 0.60, 2)
-            wh_km = round((kwh_est * 1000) / dist) if dist > 0 else 0
-            start_city = get_city_name(prev.get("lat"), prev.get("lon"))
-            end_city = get_city_name(lat, lon)
-            data["trips"].insert(0, {
-                "date": now_iso,
-                "distance_km": dist,
-                "start_soc": prev.get("battery"),
-                "end_soc": soc,
-                "energy_kwh": kwh_est,
-                "wh_km": wh_km,
-                "start_city": start_city,
-                "end_city": end_city,
-                "start_coords": [prev.get("lat"), prev.get("lon")],
-                "end_coords": [lat, lon],
-            })
-        elif charging_state in ("Charging", "Complete") and energy_added > 0.2:
-            if not data["charges"] or data["charges"][0].get("status") != "Charging":
-                data["charges"].insert(0, {
-                    "date": now_iso,
-                    "status": charging_state,
-                    "start_soc": prev.get("battery"),
-                    "end_soc": soc,
-                    "energy_added_kwh": round(energy_added, 2),
-                    "tariff": "Maison",
-                    "cost_eur": round(energy_added * DEFAULT_TARIFF_EUR, 2),
+    # Si la voiture dort, on met uniquement à jour l'état sans la réveiller
+    if state_str != "online":
+        print(f"Véhicule en veille ({state_str}) à {now_time} — pas de réveil forcé.")
+        data["vehicle"]["state"] = state_str
+        data["vehicle"]["last_update"] = now_time
+
+        # Clôture d'un trajet en cours si le véhicule s'est endormi après l'arrêt
+        if state.get("in_trip") and state.get("last_online_odo") is not None:
+            dist = round(state["last_online_odo"] - state["trip_start_odo"], 1)
+            if dist >= 0.5:
+                soc_diff = max(0, state["trip_start_soc"] - state["last_online_soc"])
+                energy_kwh = round(soc_diff * 0.60, 2)
+                if energy_kwh == 0 and dist > 0:
+                    energy_kwh = round(dist * 0.15, 2)
+                conso = round((energy_kwh / dist) * 100, 1) if dist > 0 else 0
+                start_city = reverse_geocode(state.get("trip_start_lat"), state.get("trip_start_lon"))
+                end_city = reverse_geocode(state.get("last_online_lat"), state.get("last_online_lon"))
+                data["trips"].insert(0, {
+                    "date": state.get("trip_start_date", now_date),
+                    "start_time": state.get("trip_start_time", now_time),
+                    "end_time": state.get("last_online_time", now_time),
+                    "start_loc": start_city,
+                    "end_loc": end_city,
+                    "distance_km": dist,
+                    "start_soc": state["trip_start_soc"],
+                    "end_soc": state["last_online_soc"],
+                    "energy_kwh": energy_kwh,
+                    "consumption_kwh_100": conso,
                 })
-            else:
-                data["charges"][0]["status"] = charging_state
-                data["charges"][0]["end_soc"] = soc
-                data["charges"][0]["energy_added_kwh"] = round(energy_added, 2)
-                data["charges"][0]["cost_eur"] = round(energy_added * DEFAULT_TARIFF_EUR, 2)
+            state["in_trip"] = False
 
-    data["last_snapshot"] = {
-        "timestamp": now_iso,
-        "odometer": odo_km,
-        "battery": soc,
-        "lat": lat,
-        "lon": lon,
+        # Clôture d'une charge en cours si le véhicule s'est endormi
+        if state.get("in_charge") and state.get("last_charge_added", 0) > 0.1:
+            added = round(state["last_charge_added"], 2)
+            cost = round(added * TARIF_KWH, 2)
+            loc_name = reverse_geocode(state.get("charge_lat"), state.get("charge_lon"))
+            data["charges"].insert(0, {
+                "date": state.get("charge_start_date", now_date),
+                "start_time": state.get("charge_start_time", now_time),
+                "end_time": state.get("last_online_time", now_time),
+                "location": loc_name,
+                "start_soc": state.get("charge_start_soc", 0),
+                "end_soc": state.get("last_online_soc", 0),
+                "energy_added_kwh": added,
+                "cost_eur": cost,
+            })
+            state["in_charge"] = False
+
+        save_json(DATA_FILE, data)
+        save_json(STATE_FILE, state)
+        return
+
+    # Véhicule en ligne : récupération complète avec location_data
+    endpoint_url = (
+        f"{API_BASE}/api/1/vehicles/{vid}/vehicle_data"
+        f"?endpoints=charge_state%3Bdrive_state%3Blocation_data%3Bvehicle_state"
+    )
+    vdata = get_json(endpoint_url, access_token).get("response", {})
+
+    charge = vdata.get("charge_state", {}) or {}
+    drive = vdata.get("drive_state", {}) or {}
+    vstate = vdata.get("vehicle_state", {}) or {}
+
+    soc = charge.get("battery_level", data["vehicle"].get("battery_level", 0))
+    est_range_km = round(charge.get("est_battery_range", 0) * 1.60934)
+    odo_km = round(vstate.get("odometer", 0) * 1.60934, 1)
+    charging_state = charge.get("charging_state", "Disconnected")
+    shift_state = drive.get("shift_state")
+    speed = drive.get("speed") or 0
+    lat, lon = extract_coords(vdata)
+
+    data["vehicle"] = {
+        "display_name": vdata.get("display_name", "Tesla Model Y"),
+        "state": "online",
+        "battery_level": soc,
+        "est_range_km": est_range_km,
+        "odometer_km": odo_km,
+        "charging_state": charging_state,
+        "last_update": now_time,
     }
 
-    with open(DATA_FILE, "w", encoding="utf-8") as f:
-        json.dump(data, f, indent=2, ensure_ascii=False)
-    print(f"Données mises à jour : {odo_km} km, {soc}% batterie.")
+    # --- SUIVI DES TRAJETS ---
+    is_driving = shift_state in ("D", "R", "N") or speed > 0
+    prev_odo = state.get("last_online_odo", odo_km)
+
+    if is_driving or (odo_km - prev_odo >= 0.5 and not state.get("in_trip")):
+        if not state.get("in_trip"):
+            state["in_trip"] = True
+            state["trip_start_odo"] = prev_odo if (odo_km - prev_odo >= 0.5) else odo_km
+            state["trip_start_soc"] = state.get("last_online_soc", soc)
+            state["trip_start_date"] = now_date
+            state["trip_start_time"] = now_time
+            state["trip_start_lat"] = state.get("last_online_lat", lat)
+            state["trip_start_lon"] = state.get("last_online_lon", lon)
+    else:
+        if state.get("in_trip"):
+            dist = round(odo_km - state["trip_start_odo"], 1)
+            if dist >= 0.5:
+                soc_diff = max(0, state["trip_start_soc"] - soc)
+                energy_kwh = round(soc_diff * 0.60, 2)
+                if energy_kwh == 0 and dist > 0:
+                    energy_kwh = round(dist * 0.15, 2)
+                conso = round((energy_kwh / dist) * 100, 1) if dist > 0 else 0
+                start_city = reverse_geocode(state.get("trip_start_lat"), state.get("trip_start_lon"))
+                end_city = reverse_geocode(lat, lon)
+                data["trips"].insert(0, {
+                    "date": state.get("trip_start_date", now_date),
+                    "start_time": state.get("trip_start_time", now_time),
+                    "end_time": now_time,
+                    "start_loc": start_city,
+                    "end_loc": end_city,
+                    "distance_km": dist,
+                    "start_soc": state["trip_start_soc"],
+                    "end_soc": soc,
+                    "energy_kwh": energy_kwh,
+                    "consumption_kwh_100": conso,
+                })
+            state["in_trip"] = False
+
+    # --- SUIVI DES RECHARGES ---
+    if charging_state == "Charging":
+        added_now = charge.get("charge_energy_added", 0) or 0
+        if not state.get("in_charge"):
+            state["in_charge"] = True
+            state["charge_start_date"] = now_date
+            state["charge_start_time"] = now_time
+            state["charge_start_soc"] = soc
+            state["charge_lat"] = lat
+            state["charge_lon"] = lon
+        state["last_charge_added"] = added_now
+    else:
+        if state.get("in_charge"):
+            added = round(state.get("last_charge_added", 0), 2)
+            if added > 0.1:
+                cost = round(added * TARIF_KWH, 2)
+                loc_name = reverse_geocode(state.get("charge_lat", lat), state.get("charge_lon", lon))
+                data["charges"].insert(0, {
+                    "date": state.get("charge_start_date", now_date),
+                    "start_time": state.get("charge_start_time", now_time),
+                    "end_time": now_time,
+                    "location": loc_name,
+                    "start_soc": state.get("charge_start_soc", soc),
+                    "end_soc": soc,
+                    "energy_added_kwh": added,
+                    "cost_eur": cost,
+                })
+            state["in_charge"] = False
+            state["last_charge_added"] = 0
+
+    # Sauvegarde de l'état courant
+    state["last_online_odo"] = odo_km
+    state["last_online_soc"] = soc
+    state["last_online_time"] = now_time
+    if lat is not None and lon is not None:
+        state["last_online_lat"] = lat
+        state["last_online_lon"] = lon
+
+    save_json(DATA_FILE, data)
+    save_json(STATE_FILE, state)
+    print(f"Mise à jour réussie à {now_iso} — Batterie {soc}%, Odo {odo_km} km, GPS: {lat}, {lon}")
 
 
 if __name__ == "__main__":
