@@ -134,6 +134,24 @@ def extract_coords(vdata):
     return lat, lon
 
 
+def fetch_vehicle_data(vid, access_token):
+    url_with_loc = (
+        f"{API_BASE}/api/1/vehicles/{vid}/vehicle_data"
+        f"?endpoints=charge_state%3Bdrive_state%3Blocation_data%3Bvehicle_state"
+    )
+    try:
+        return get_json(url_with_loc, access_token).get("response", {})
+    except urllib.error.HTTPError as e:
+        if e.code == 403:
+            print("Accès GPS (location_data) refusé (403) — bascule automatique sans GPS.")
+            url_no_loc = (
+                f"{API_BASE}/api/1/vehicles/{vid}/vehicle_data"
+                f"?endpoints=charge_state%3Bdrive_state%3Bvehicle_state"
+            )
+            return get_json(url_no_loc, access_token).get("response", {})
+        raise
+
+
 def main():
     access_token = get_valid_token()
 
@@ -163,7 +181,6 @@ def main():
         data["vehicle"]["state"] = state_str
         data["vehicle"]["last_update"] = now_time
 
-        # Clôture d'un trajet en cours si le véhicule s'est endormi après l'arrêt
         if state.get("in_trip") and state.get("last_online_odo") is not None:
             dist = round(state["last_online_odo"] - state["trip_start_odo"], 1)
             if dist >= 0.5:
@@ -188,7 +205,6 @@ def main():
                 })
             state["in_trip"] = False
 
-        # Clôture d'une charge en cours si le véhicule s'est endormi
         if state.get("in_charge") and state.get("last_charge_added", 0) > 0.1:
             added = round(state["last_charge_added"], 2)
             cost = round(added * TARIF_KWH, 2)
@@ -209,12 +225,8 @@ def main():
         save_json(STATE_FILE, state)
         return
 
-    # Véhicule en ligne : récupération complète avec location_data
-    endpoint_url = (
-        f"{API_BASE}/api/1/vehicles/{vid}/vehicle_data"
-        f"?endpoints=charge_state%3Bdrive_state%3Blocation_data%3Bvehicle_state"
-    )
-    vdata = get_json(endpoint_url, access_token).get("response", {})
+    # Véhicule en ligne
+    vdata = fetch_vehicle_data(vid, access_token)
 
     charge = vdata.get("charge_state", {}) or {}
     drive = vdata.get("drive_state", {}) or {}
@@ -306,7 +318,6 @@ def main():
             state["in_charge"] = False
             state["last_charge_added"] = 0
 
-    # Sauvegarde de l'état courant
     state["last_online_odo"] = odo_km
     state["last_online_soc"] = soc
     state["last_online_time"] = now_time
