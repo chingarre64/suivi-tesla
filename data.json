@@ -5,9 +5,9 @@
     "state": "online",
     "battery_level": 100,
     "est_range_km": 0,
-    "odometer_km": 308.7,
-    "charging_state": "Complete",
-    "last_update": "11:45"
+    "odometer_km": 308.8,
+    "charging_state": "Disconnected",
+    "last_update": "12:01"
   },
   "trips": [
     {
