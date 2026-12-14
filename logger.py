@@ -6,11 +6,11 @@ import urllib.parse
 import urllib.error
 from datetime import datetime, timezone
 
-# Configuration via les secrets GitHub
-CLIENT_ID = os.environ.get("TESLA_CLIENT_ID", "").strip()
-CLIENT_SECRET = os.environ.get("TESLA_CLIENT_SECRET", "").strip()
-AUTH_CODE = os.environ.get("TESLA_AUTH_CODE", "").strip()
-REDIRECT_URI = os.environ.get("TESLA_REDIRECT_URI", "https://chingarre64.github.io/suivi-tesla/").strip()
+# Lecture compatible avec les anciens et nouveaux noms de secrets GitHub
+CLIENT_ID = (os.environ.get("TESLA_CLIENT_ID") or os.environ.get("CLIENT_ID") or "").strip()
+CLIENT_SECRET = (os.environ.get("TESLA_CLIENT_SECRET") or os.environ.get("CLIENT_SECRET") or "").strip()
+AUTH_CODE = (os.environ.get("TESLA_AUTH_CODE") or os.environ.get("AUTH_CODE") or os.environ.get("CODE") or "").strip()
+REDIRECT_URI = (os.environ.get("TESLA_REDIRECT_URI") or os.environ.get("REDIRECT_URI") or "https://chingarre64.github.io/suivi-tesla/").strip()
 
 API_BASE = "https://fleet-api.prd.eu.vn.cloud.tesla.com"
 TOKEN_URL = "https://fleet-auth.prd.vn.cloud.tesla.com/oauth2/v3/token"
@@ -95,7 +95,8 @@ def get_valid_token():
         save_json(TOKEN_FILE, res)
         return res["access_token"]
 
-    raise RuntimeError("Aucun jeton valide ni TESLA_AUTH_CODE disponible.")
+    present_keys = [k for k in os.environ.keys() if "TESLA" in k or "CLIENT" in k or "CODE" in k or "AUTH" in k]
+    raise RuntimeError(f"Aucun jeton valide ni code d'autorisation trouvé. Variables visibles : {present_keys}")
 
 
 def reverse_geocode(lat, lon):
@@ -175,7 +176,6 @@ def main():
     })
     state = load_json(STATE_FILE, {})
 
-    # Si la voiture dort, on met uniquement à jour l'état sans la réveiller
     if state_str != "online":
         print(f"Véhicule en veille ({state_str}) à {now_time} — pas de réveil forcé.")
         data["vehicle"]["state"] = state_str
@@ -225,7 +225,6 @@ def main():
         save_json(STATE_FILE, state)
         return
 
-    # Véhicule en ligne
     vdata = fetch_vehicle_data(vid, access_token)
 
     charge = vdata.get("charge_state", {}) or {}
@@ -250,7 +249,6 @@ def main():
         "last_update": now_time,
     }
 
-    # --- SUIVI DES TRAJETS ---
     is_driving = shift_state in ("D", "R", "N") or speed > 0
     prev_odo = state.get("last_online_odo", odo_km)
 
@@ -288,7 +286,6 @@ def main():
                 })
             state["in_trip"] = False
 
-    # --- SUIVI DES RECHARGES ---
     if charging_state == "Charging":
         added_now = charge.get("charge_energy_added", 0) or 0
         if not state.get("in_charge"):
