@@ -17,7 +17,6 @@ REDIRECT_URI = "https://chingarre64.github.io/suivi-tesla/"
 DEFAULT_TARIFF_EUR = 0.20
 
 TOKEN_URLS = [
-    "https://auth.tesla.com/oauth2/v3/token",
     "https://fleet-auth.prd.eu.vn.cloud.tesla.com/oauth2/v3/token",
     "https://fleet-auth.prd.vn.cloud.tesla.com/oauth2/v3/token",
 ]
