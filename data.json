@@ -1,9 +1,9 @@
 {
-  "updated_at": "2026-12-14T08:15:38Z",
+  "updated_at": "2026-12-14T08:30:49Z",
   "vehicle": {
     "name": "Model Y",
     "state": "online",
-    "battery": 57,
+    "battery": 62,
     "odometer": 308.7
   },
   "trips": [
@@ -49,15 +49,15 @@
       "date": "2026-12-13T11:11:21Z",
       "status": "Charging",
       "start_soc": 32,
-      "end_soc": 57,
-      "energy_added_kwh": 15.94,
-      "cost_eur": 3.19
+      "end_soc": 62,
+      "energy_added_kwh": 18.76,
+      "cost_eur": 3.75
     }
   ],
   "last_snapshot": {
-    "timestamp": "2026-12-14T08:15:38Z",
+    "timestamp": "2026-12-14T08:30:49Z",
     "odometer": 308.7,
-    "battery": 57,
+    "battery": 62,
     "lat": null,
     "lon": null
   }
