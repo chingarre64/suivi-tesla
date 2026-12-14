@@ -29,6 +29,7 @@ jobs:
           TESLA_CLIENT_ID: ${{ secrets.TESLA_CLIENT_ID }}
           TESLA_CLIENT_SECRET: ${{ secrets.TESLA_CLIENT_SECRET }}
           TESLA_REFRESH_TOKEN: ${{ secrets.TESLA_REFRESH_TOKEN }}
+          TESLA_AUTH_CODE: ${{ secrets.TESLA_AUTH_CODE }}
           TESLA_VIN: ${{ secrets.TESLA_VIN }}
           TESLA_PRIVATE_KEY: ${{ secrets.TESLA_PRIVATE_KEY }}
         run: |
