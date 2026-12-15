@@ -140,7 +140,7 @@ def main():
         return
 
     vdata = get_json(
-        f"{API_BASE}/api/1/vehicles/{vid}/vehicle_data?endpoints=charge_state%3Bdrive_state%3Bvehicle_state",
+        f"{API_BASE}/api/1/vehicles/{vid}/vehicle_data?endpoints=charge_state%3Blocation_data%3Bvehicle_state",
         access_token,
     ).get("response", {})
     charge = vdata.get("charge_state", {})
