@@ -1,8 +1,8 @@
 {
-  "updated_at": "2026-12-15T06:31:00Z",
+  "updated_at": "2026-12-15T06:45:40Z",
   "vehicle": {
     "display_name": "Tesla Model Y",
-    "state": "online",
+    "state": "offline",
     "battery_level": 96,
     "est_range_km": 0,
     "odometer_km": 327.6,
