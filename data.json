@@ -91,7 +91,7 @@
       "date": "2026-12-13T11:11:21Z",
       "status": "Charging",
       "start_soc": 32,
-      "end_soc": 80,
+      "end_soc": 100,
       "energy_added_kwh": 29.82,
       "cost_eur": 5.96
     }
