@@ -1,18 +1,36 @@
 {
-  "updated_at": "2026-12-15T16:01:06Z",
+  "updated_at": "2026-12-15T16:15:35Z",
   "vehicle": {
     "display_name": "Tesla Model Y",
     "state": "online",
-    "battery_level": 94,
+    "battery_level": 91,
     "est_range_km": 0,
-    "odometer_km": 336.1,
+    "odometer_km": 346.5,
     "charging_state": "Disconnected",
     "last_update": "12:30",
     "name": "Model Y",
-    "battery": 94,
-    "odometer": 336.1
+    "battery": 91,
+    "odometer": 346.5
   },
   "trips": [
+    {
+      "date": "2026-12-15T16:15:35Z",
+      "distance_km": 10.4,
+      "start_soc": 94,
+      "end_soc": 91,
+      "energy_kwh": 1.8,
+      "wh_km": 173,
+      "start_city": "Lagor",
+      "end_city": "Serres-Sainte-Marie",
+      "start_coords": [
+        43.396759,
+        -0.647228
+      ],
+      "end_coords": [
+        43.400509,
+        -0.548032
+      ]
+    },
     {
       "date": "2026-12-15T12:01:10Z",
       "distance_km": 8.2,
@@ -115,10 +133,10 @@
     }
   ],
   "last_snapshot": {
-    "timestamp": "2026-12-15T16:01:06Z",
-    "odometer": 336.1,
-    "battery": 94,
-    "lat": 43.396759,
-    "lon": -0.647228
+    "timestamp": "2026-12-15T16:15:35Z",
+    "odometer": 346.5,
+    "battery": 91,
+    "lat": 43.400509,
+    "lon": -0.548032
   }
 }
