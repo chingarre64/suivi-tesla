@@ -1,18 +1,36 @@
 {
-  "updated_at": "2026-12-17T17:01:07Z",
+  "updated_at": "2026-12-17T17:15:34Z",
   "vehicle": {
     "display_name": "Tesla Model Y",
     "state": "online",
-    "battery_level": 74,
+    "battery_level": 72,
     "est_range_km": 0,
-    "odometer_km": 421.8,
+    "odometer_km": 429.7,
     "charging_state": "Disconnected",
     "last_update": "12:30",
     "name": "Model Y",
-    "battery": 74,
-    "odometer": 421.8
+    "battery": 72,
+    "odometer": 429.7
   },
   "trips": [
+    {
+      "date": "2026-12-17T17:15:34Z",
+      "distance_km": 7.9,
+      "start_soc": 74,
+      "end_soc": 72,
+      "energy_kwh": 1.2,
+      "wh_km": 152,
+      "start_city": "Lacq",
+      "end_city": "Arthez-de-Béarn",
+      "start_coords": [
+        43.412487,
+        -0.617038
+      ],
+      "end_coords": [
+        43.458726,
+        -0.617125
+      ]
+    },
     {
       "date": "2026-12-17T17:01:07Z",
       "distance_km": 9.3,
@@ -295,10 +313,10 @@
     }
   ],
   "last_snapshot": {
-    "timestamp": "2026-12-17T17:01:07Z",
-    "odometer": 421.8,
-    "battery": 74,
-    "lat": 43.412487,
-    "lon": -0.617038
+    "timestamp": "2026-12-17T17:15:34Z",
+    "odometer": 429.7,
+    "battery": 72,
+    "lat": 43.458726,
+    "lon": -0.617125
   }
 }
