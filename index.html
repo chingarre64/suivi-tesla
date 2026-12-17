@@ -331,6 +331,9 @@
       margin-bottom: 12px;
       box-shadow: var(--shadow);
     }
+    .sel-box.green-box {
+      border-color: var(--green);
+    }
 
     .tariff-tag {
       display: inline-flex;
@@ -542,6 +545,49 @@
             <input type="text" id="newTariffName" placeholder="Ex: Tempo Rouge" />
             <input type="number" step="0.001" id="newTariffPrice" placeholder="0.75" />
             <button class="btn-accent" onclick="addTariff()">Ajouter</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="g-panel">
+        <div class="g-panel-head"><span class="head-title"><i data-lucide="sliders-horizontal"></i> Période des dépenses</span></div>
+        <div class="g-panel-body">
+          <div class="date-row">
+            <div>
+              <label class="lbl-sm">Date début</label>
+              <input type="date" id="chargeFilterStart" onchange="renderChargesTab()" />
+            </div>
+            <div>
+              <label class="lbl-sm">Date fin</label>
+              <input type="date" id="chargeFilterEnd" onchange="renderChargesTab()" />
+            </div>
+          </div>
+          <div style="display:flex; gap:6px; flex-wrap:wrap;">
+            <button class="btn-g" onclick="setChargeQuickRange(7)">7 jours</button>
+            <button class="btn-g" onclick="setChargeQuickRange(30)">30 jours</button>
+            <button class="btn-g" onclick="setChargeQuickRange('month')">Mois</button>
+            <button class="btn-g" onclick="setChargeQuickRange(0)">Tout</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="sel-box green-box">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+          <strong style="font-size:0.82rem; color:var(--green);" id="chargeSelTitle">Bilan de la période</strong>
+          <button class="btn-g" style="padding:3px 8px; font-size:0.7rem;" onclick="setChargeQuickRange(0)">Tout afficher</button>
+        </div>
+        <div class="cycle-strip">
+          <div class="cycle-item">
+            <span>Dépense totale</span>
+            <strong id="chargeSelCost" style="color:var(--green)">0,00 €</strong>
+          </div>
+          <div class="cycle-item">
+            <span>Énergie totale</span>
+            <strong id="chargeSelKwh" style="color:var(--accent)">0 kWh</strong>
+          </div>
+          <div class="cycle-item">
+            <span>Prix moyen</span>
+            <strong id="chargeSelAvg" style="color:var(--amber)">--</strong>
           </div>
         </div>
       </div>
@@ -941,6 +987,18 @@
       document.getElementById('filterStart').value = rawLogs[0].timestamp.slice(0, 10);
       document.getElementById('filterEnd').value = rawLogs[rawLogs.length - 1].timestamp.slice(0, 10);
     }
+    initChargeDateFilters();
+  }
+
+  function initChargeDateFilters() {
+    if (charges.length > 0) {
+      const dates = charges.map(c => c.date).sort();
+      document.getElementById('chargeFilterStart').value = dates[0];
+      document.getElementById('chargeFilterEnd').value = dates[dates.length - 1];
+    } else if (rawLogs.length > 0) {
+      document.getElementById('chargeFilterStart').value = rawLogs[0].timestamp.slice(0, 10);
+      document.getElementById('chargeFilterEnd').value = rawLogs[rawLogs.length - 1].timestamp.slice(0, 10);
+    }
   }
 
   function setQuickRange(days) {
@@ -954,6 +1012,25 @@
     }
     selectedTripIds.clear();
     renderTripsTab();
+  }
+
+  function setChargeQuickRange(range) {
+    if (range === 0) {
+      initChargeDateFilters();
+    } else if (range === 'month') {
+      const now = new Date();
+      const start = new Date(now.getFullYear(), now.getMonth(), 1);
+      const end = new Date(now.getFullYear(), now.getMonth() + 1, 0);
+      document.getElementById('chargeFilterStart').value = start.toISOString().slice(0, 10);
+      document.getElementById('chargeFilterEnd').value = end.toISOString().slice(0, 10);
+    } else {
+      const end = new Date();
+      const start = new Date();
+      start.setDate(end.getDate() - range);
+      document.getElementById('chargeFilterStart').value = start.toISOString().slice(0, 10);
+      document.getElementById('chargeFilterEnd').value = end.toISOString().slice(0, 10);
+    }
+    renderChargesTab();
   }
 
   function toggleTripSelection(id) {
@@ -1045,13 +1122,27 @@
       </span>
     `).join('');
 
+    const start = document.getElementById('chargeFilterStart').value;
+    const end = document.getElementById('chargeFilterEnd').value;
+    const filtered = charges.filter(c => (!start || c.date >= start) && (!end || c.date <= end));
+
+    const sumKwh = filtered.reduce((s, c) => s + c.kwh, 0);
+    const sumCost = filtered.reduce((s, c) => s + getChargeCost(c), 0);
+    const avgPrice = sumKwh > 0 ? sumCost / sumKwh : 0;
+
+    document.getElementById('chargeSelTitle').textContent = `Période : ${filtered.length} session(s)`;
+    document.getElementById('chargeSelCost').textContent = `${sumCost.toFixed(2).replace('.', ',')} €`;
+    document.getElementById('chargeSelKwh').textContent = `${sumKwh.toFixed(1)} kWh`;
+    document.getElementById('chargeSelAvg').textContent = sumKwh > 0 ? `${avgPrice.toFixed(3)} €/kWh` : '--';
+
     const cList = document.getElementById('chargesList');
-    if (!charges.length) {
-      cList.innerHTML = `<div style="color:var(--muted); font-size:0.82rem;">Aucune recharge enregistrée pour le moment. Elles apparaîtront automatiquement dès ta prochaine charge.</div>`;
+    if (!filtered.length) {
+      cList.innerHTML = `<div style="color:var(--muted); font-size:0.82rem;">Aucune recharge enregistrée sur cette période.</div>`;
+      lucide.createIcons();
       return;
     }
 
-    cList.innerHTML = charges.map(c => {
+    cList.innerHTML = filtered.map(c => {
       const selectedTid = chargeTariffMap[c.id] || tariffs[0].id;
       const cost = getChargeCost(c);
       const optionsHtml = tariffs.map(t =>
@@ -1065,7 +1156,7 @@
               <i data-lucide="zap" style="width:14px;height:14px;color:var(--green);"></i>
               ${c.date} (+${c.kwh.toFixed(1)} kWh)
             </span>
-            <span style="color:var(--green)">${cost.toFixed(2)} €</span>
+            <span style="color:var(--green)">${cost.toFixed(2).replace('.', ',')} €</span>
           </div>
           <div style="font-size:0.74rem; color:var(--muted); margin-bottom:7px;">
             Batterie : ${c.batStart}% → ${c.batEnd}% • Heure : ${c.time}
@@ -1155,7 +1246,7 @@
         <strong style="display:inline-flex; align-items:center; gap:5px;">
           <i data-lucide="zap" style="width:13px;height:13px;color:var(--green);"></i>
           Recharge : +${c.kwh.toFixed(1)} kWh
-        </strong> (${getChargeCost(c).toFixed(2)} €)<br/>
+        </strong> (${getChargeCost(c).toFixed(2).replace('.', ',')} €)<br/>
         <span style="font-size:0.73rem; color:var(--muted);">Batterie ${c.batStart}% → ${c.batEnd}%</span>
       </div>`;
     });
