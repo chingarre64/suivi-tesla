@@ -1,18 +1,36 @@
 {
-  "updated_at": "2026-12-17T06:00:59Z",
+  "updated_at": "2026-12-17T06:15:35Z",
   "vehicle": {
     "display_name": "Tesla Model Y",
     "state": "online",
-    "battery_level": 84,
+    "battery_level": 81,
     "est_range_km": 0,
-    "odometer_km": 373.5,
+    "odometer_km": 385.6,
     "charging_state": "Disconnected",
     "last_update": "12:30",
     "name": "Model Y",
-    "battery": 84,
-    "odometer": 373.5
+    "battery": 81,
+    "odometer": 385.6
   },
   "trips": [
+    {
+      "date": "2026-12-17T06:15:35Z",
+      "distance_km": 12.1,
+      "start_soc": 84,
+      "end_soc": 81,
+      "energy_kwh": 1.8,
+      "wh_km": 149,
+      "start_city": "Lescar",
+      "end_city": "Idron",
+      "start_coords": [
+        43.340446,
+        -0.404783
+      ],
+      "end_coords": [
+        43.298733,
+        -0.297749
+      ]
+    },
     {
       "date": "2026-12-17T06:00:59Z",
       "distance_km": 15.1,
@@ -187,10 +205,10 @@
     }
   ],
   "last_snapshot": {
-    "timestamp": "2026-12-17T06:00:59Z",
-    "odometer": 373.5,
-    "battery": 84,
-    "lat": 43.340446,
-    "lon": -0.404783
+    "timestamp": "2026-12-17T06:15:35Z",
+    "odometer": 385.6,
+    "battery": 81,
+    "lat": 43.298733,
+    "lon": -0.297749
   }
 }
