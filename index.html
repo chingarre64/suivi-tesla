@@ -599,11 +599,16 @@
   const BAT_CAPACITY = 57.5;
   let cityCache = JSON.parse(localStorage.getItem('tesla_city_cache')) || {};
 
-  let tariffs = JSON.parse(localStorage.getItem('tesla_tariffs')) || [
-    { id: 't_hc', name: 'Maison Heures Creuses', price: 0.16 },
-    { id: 't_hp', name: 'Maison Heures Pleines', price: 0.20 },
-    { id: 't_suc', name: 'Superchargeur Tesla', price: 0.34 },
-    { id: 't_free', name: 'Borne Gratuite', price: 0.00 }
+  let tariffs = JSON.parse(localStorage.getItem('tesla_tariffs_v2')) || [
+    { id: 't_bleu_hc', name: 'Tempo Bleu HC', price: 0.1356 },
+    { id: 't_bleu_hp', name: 'Tempo Bleu HP', price: 0.1654 },
+    { id: 't_blanc_hc', name: 'Tempo Blanc HC', price: 0.1536 },
+    { id: 't_blanc_hp', name: 'Tempo Blanc HP', price: 0.1921 },
+    { id: 't_rouge_hc', name: 'Tempo Rouge HC', price: 0.1615 },
+    { id: 't_rouge_hp', name: 'Tempo Rouge HP', price: 0.7295 },
+    { id: 't_work', name: 'Recharge Travail', price: 0.000 },
+    { id: 't_suc_hc', name: 'Superchargeur Artix HC', price: 0.230 },
+    { id: 't_suc_hp', name: 'Superchargeur Artix HP', price: 0.310 }
   ];
 
   let chargeTariffMap = JSON.parse(localStorage.getItem('tesla_charge_map')) || {};
@@ -737,7 +742,7 @@
 
         charges = (jsonData.charges || []).map((c, idx) => {
           const id = c.id || 'chg_' + (c.date || c.timestamp || idx);
-          if (!chargeTariffMap[id]) chargeTariffMap[id] = (c.power_kw || 0) > 25 ? 't_suc' : 't_hp';
+          if (!chargeTariffMap[id]) chargeTariffMap[id] = (c.power_kw || 0) > 25 ? 't_suc_hp' : 't_bleu_hc';
           return {
             id: id,
             date: (c.date || c.timestamp || ts).slice(0, 10),
@@ -811,7 +816,7 @@
           : ((deltaBat / 100) * BAT_CAPACITY);
         const id = 'chg_' + curr.timestamp;
         const isSuc = (curr.charger_power_kw || 0) > 25;
-        if (!chargeTariffMap[id]) chargeTariffMap[id] = isSuc ? 't_suc' : 't_hp';
+        if (!chargeTariffMap[id]) chargeTariffMap[id] = isSuc ? 't_suc_hp' : 't_bleu_hc';
 
         charges.push({
           id: id,
@@ -827,9 +832,9 @@
   }
 
   function getChargeCost(chg) {
-    const tId = chargeTariffMap[chg.id] || 't_hp';
+    const tId = chargeTariffMap[chg.id] || 't_bleu_hc';
     const tariff = tariffs.find(t => t.id === tId) || tariffs[0];
-    return chg.kwh * (tariff ? tariff.price : 0.20);
+    return chg.kwh * (tariff ? tariff.price : 0.1356);
   }
 
   function renderAll() {
@@ -1013,7 +1018,7 @@
     const price = parseFloat(document.getElementById('newTariffPrice').value);
     if (!name || isNaN(price)) return;
     tariffs.push({ id: 't_' + Date.now(), name, price });
-    localStorage.setItem('tesla_tariffs', JSON.stringify(tariffs));
+    localStorage.setItem('tesla_tariffs_v2', JSON.stringify(tariffs));
     document.getElementById('newTariffName').value = '';
     document.getElementById('newTariffPrice').value = '';
     renderAll();
@@ -1022,7 +1027,7 @@
   function removeTariff(id) {
     if (tariffs.length <= 1) return;
     tariffs = tariffs.filter(t => t.id !== id);
-    localStorage.setItem('tesla_tariffs', JSON.stringify(tariffs));
+    localStorage.setItem('tesla_tariffs_v2', JSON.stringify(tariffs));
     renderAll();
   }
 
