@@ -153,6 +153,8 @@ def main():
     energy_added = charge.get("charge_energy_added", 0.0)
     lat = drive.get("latitude")
     lon = drive.get("longitude")
+    is_parked = drive.get("shift_state") in (None, "P")
+    is_locked = vstate.get("locked", False)
 
     data["vehicle"]["battery"] = soc
     data["vehicle"]["odometer"] = odo_km
@@ -162,29 +164,38 @@ def main():
     data["vehicle"]["charging_state"] = charging_state
 
     prev = data.get("last_snapshot")
+    should_update_snapshot = prev is None
+
     if prev:
         dist = round(odo_km - prev.get("odometer", odo_km), 1)
         soc_diff = prev.get("battery", soc) - soc
         if dist >= 1.0 and charging_state != "Charging":
-            kwh_est = round(max(soc_diff, 0) * 0.60, 2)
-            wh_km = round((kwh_est * 1000) / dist) if dist > 0 else 0
-            start_city = get_city_name(prev.get("lat"), prev.get("lon"))
-            end_city = get_city_name(lat, lon)
-            data["trips"].insert(
-                0,
-                {
-                    "date": now_iso,
-                    "distance_km": dist,
-                    "start_soc": prev.get("battery"),
-                    "end_soc": soc,
-                    "energy_kwh": kwh_est,
-                    "wh_km": wh_km,
-                    "start_city": start_city,
-                    "end_city": end_city,
-                    "start_coords": [prev.get("lat"), prev.get("lon")],
-                    "end_coords": [lat, lon],
-                },
-            )
+            if is_parked and is_locked:
+                kwh_est = round(max(soc_diff, 0) * 0.60, 2)
+                wh_km = round((kwh_est * 1000) / dist) if dist > 0 else 0
+                start_city = get_city_name(prev.get("lat"), prev.get("lon"))
+                end_city = get_city_name(lat, lon)
+                data["trips"].insert(
+                    0,
+                    {
+                        "date": now_iso,
+                        "distance_km": dist,
+                        "start_soc": prev.get("battery"),
+                        "end_soc": soc,
+                        "energy_kwh": kwh_est,
+                        "wh_km": wh_km,
+                        "start_city": start_city,
+                        "end_city": end_city,
+                        "start_coords": [prev.get("lat"), prev.get("lon")],
+                        "end_coords": [lat, lon],
+                    },
+                )
+                should_update_snapshot = True
+            else:
+                print(
+                    f"Trajet en cours ({dist} km) — en attente d'arrêt + verrouillage "
+                    f"(parked={is_parked}, locked={is_locked})."
+                )
         elif charging_state in ("Charging", "Complete") and energy_added > 0.2:
             if not data["charges"] or data["charges"][0].get("status") != "Charging":
                 data["charges"].insert(
@@ -206,18 +217,25 @@ def main():
                 data["charges"][0]["cost_eur"] = round(
                     energy_added * DEFAULT_TARIFF_EUR, 2
                 )
+            should_update_snapshot = True
+        elif is_parked and is_locked:
+            should_update_snapshot = True
 
-    data["last_snapshot"] = {
-        "timestamp": now_iso,
-        "odometer": odo_km,
-        "battery": soc,
-        "lat": lat,
-        "lon": lon,
-    }
+    if should_update_snapshot:
+        data["last_snapshot"] = {
+            "timestamp": now_iso,
+            "odometer": odo_km,
+            "battery": soc,
+            "lat": lat,
+            "lon": lon,
+        }
 
     with open(DATA_FILE, "w", encoding="utf-8") as f:
         json.dump(data, f, indent=2, ensure_ascii=False)
-    print(f"Mise à jour réussie : {soc}% | {odo_km} km | GPS: {lat}, {lon}")
+    print(
+        f"Mise à jour réussie : {soc}% | {odo_km} km | GPS: {lat}, {lon} "
+        f"| parked={is_parked} | locked={is_locked}"
+    )
 
 
 if __name__ == "__main__":
