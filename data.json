@@ -1,15 +1,15 @@
 {
-  "updated_at": "2026-12-22T07:01:04Z",
+  "updated_at": "2026-12-22T07:15:38Z",
   "vehicle": {
     "display_name": "Tesla Model Y",
-    "state": "offline",
-    "battery_level": 15,
+    "state": "online",
+    "battery_level": 17,
     "est_range_km": 0,
     "odometer_km": 672.6,
-    "charging_state": "Disconnected",
+    "charging_state": "Charging",
     "last_update": "12:30",
     "name": "Model Y",
-    "battery": 15,
+    "battery": 17,
     "odometer": 672.6
   },
   "trips": [
@@ -361,16 +361,16 @@
       "date": "2026-12-13T11:11:21Z",
       "status": "Charging",
       "start_soc": 32,
-      "end_soc": 100,
-      "energy_added_kwh": 29.82,
-      "cost_eur": 5.96
+      "end_soc": 17,
+      "energy_added_kwh": 1.7,
+      "cost_eur": 0.34
     }
   ],
   "last_snapshot": {
-    "timestamp": "2026-12-21T17:30:58Z",
-    "odometer": 659.0,
-    "battery": 18,
-    "lat": 43.393677,
-    "lon": -0.527514
+    "timestamp": "2026-12-22T07:15:38Z",
+    "odometer": 672.6,
+    "battery": 17,
+    "lat": 43.394519,
+    "lon": -0.650203
   }
 }
