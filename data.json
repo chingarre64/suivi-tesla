@@ -1,18 +1,36 @@
 {
-  "updated_at": "2026-12-22T18:45:38Z",
+  "updated_at": "2026-12-22T19:01:05Z",
   "vehicle": {
     "display_name": "Tesla Model Y",
-    "state": "offline",
-    "battery_level": 98,
+    "state": "online",
+    "battery_level": 96,
     "est_range_km": 0,
-    "odometer_km": 682.0,
+    "odometer_km": 686.4,
     "charging_state": "Disconnected",
     "last_update": "12:30",
     "name": "Model Y",
-    "battery": 98,
-    "odometer": 682.0
+    "battery": 96,
+    "odometer": 686.4
   },
   "trips": [
+    {
+      "date": "2026-12-22T19:01:05Z",
+      "distance_km": 13.8,
+      "start_soc": 100,
+      "end_soc": 96,
+      "energy_kwh": 2.4,
+      "wh_km": 174,
+      "start_city": "Lagor",
+      "end_city": "Labastide-Monréjeau",
+      "start_coords": [
+        43.394519,
+        -0.650203
+      ],
+      "end_coords": [
+        43.393671,
+        -0.527511
+      ]
+    },
     {
       "date": "2026-12-21T17:20:48Z",
       "distance_km": 119.5,
@@ -367,10 +385,10 @@
     }
   ],
   "last_snapshot": {
-    "timestamp": "2026-12-22T16:01:04Z",
-    "odometer": 672.6,
-    "battery": 100,
-    "lat": 43.394519,
-    "lon": -0.650203
+    "timestamp": "2026-12-22T19:01:05Z",
+    "odometer": 686.4,
+    "battery": 96,
+    "lat": 43.393671,
+    "lon": -0.527511
   }
 }
