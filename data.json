@@ -1,8 +1,8 @@
 {
-  "updated_at": "2026-12-24T23:45:37Z",
+  "updated_at": "2026-12-25T00:01:15Z",
   "vehicle": {
     "display_name": "Tesla Model Y",
-    "state": "offline",
+    "state": "online",
     "battery_level": 68,
     "est_range_km": 0,
     "odometer_km": 814.1,
@@ -13,6 +13,24 @@
     "odometer": 814.1
   },
   "trips": [
+    {
+      "date": "2026-12-25T00:01:15Z",
+      "distance_km": 101.3,
+      "start_soc": 89,
+      "end_soc": 68,
+      "energy_kwh": 12.6,
+      "wh_km": 124,
+      "start_city": "Labastide-Monréjeau",
+      "end_city": "Herm",
+      "start_coords": [
+        43.393673,
+        -0.52751
+      ],
+      "end_coords": [
+        43.807092,
+        -1.13403
+      ]
+    },
     {
       "date": "2026-12-23T16:45:39Z",
       "distance_km": 26.4,
@@ -403,10 +421,10 @@
     }
   ],
   "last_snapshot": {
-    "timestamp": "2026-12-23T22:01:01Z",
-    "odometer": 712.8,
-    "battery": 89,
-    "lat": 43.393673,
-    "lon": -0.52751
+    "timestamp": "2026-12-25T00:01:15Z",
+    "odometer": 814.1,
+    "battery": 68,
+    "lat": 43.807092,
+    "lon": -1.13403
   }
 }
