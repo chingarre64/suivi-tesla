@@ -1,5 +1,5 @@
 {
-  "updated_at": "2026-12-28T07:30:52Z",
+  "updated_at": "2026-12-28T07:45:39Z",
   "vehicle": {
     "display_name": "Tesla Model Y",
     "state": "online",
@@ -452,9 +452,9 @@
       "status": "Charging",
       "start_soc": 41,
       "end_soc": 67,
-      "energy_added_kwh": 15.96,
+      "energy_added_kwh": 16.34,
       "tariff": "Maison",
-      "cost_eur": 3.19
+      "cost_eur": 3.27
     },
     {
       "date": "2026-12-13T11:11:21Z",
@@ -466,7 +466,7 @@
     }
   ],
   "last_snapshot": {
-    "timestamp": "2026-12-28T07:30:52Z",
+    "timestamp": "2026-12-28T07:45:39Z",
     "odometer": 926.5,
     "battery": 67,
     "lat": 43.393677,
