@@ -1,5 +1,6 @@
 import os
 import json
+import time
 import urllib.request
 import urllib.parse
 from datetime import datetime
@@ -43,6 +44,12 @@ def get_tokens():
     with open(TOKEN_FILE, "r", encoding="utf-8") as f:
         tokens = json.load(f)
 
+    now = time.time()
+    # Réutilise l'access_token s'il reste plus d'1 heure de validité
+    if tokens.get("access_token") and tokens.get("expires_at", 0) > now + 3600:
+        print("Utilisation de l'access_token en cache (pas de rotation).")
+        return tokens["access_token"]
+
     refresh_token = tokens.get("refresh_token")
     if not refresh_token:
         raise RuntimeError("refresh_token manquant dans token.json")
@@ -60,11 +67,13 @@ def get_tokens():
     tokens["access_token"] = res["access_token"]
     if res.get("refresh_token"):
         tokens["refresh_token"] = res["refresh_token"]
+    tokens["expires_at"] = now + res.get("expires_in", 28800)
     tokens["updated_at"] = datetime.utcnow().strftime("%Y-%m-%dT%H:%M:%SZ")
 
     with open(TOKEN_FILE, "w", encoding="utf-8") as f:
         json.dump(tokens, f, indent=2)
 
+    print("Nouveau jeton sauvegardé (valable ~8h).")
     return tokens["access_token"]
 
 
@@ -136,7 +145,7 @@ def main():
     if state != "online":
         with open(DATA_FILE, "w", encoding="utf-8") as f:
             json.dump(data, f, indent=2, ensure_ascii=False)
-        print(f"Véhicule en veille ({state}). Jeton renouvelé et état sauvegardé.")
+        print(f"Véhicule en veille ({state}). État sauvegardé.")
         return
 
     vdata = get_json(
@@ -217,6 +226,23 @@ def main():
                 data["charges"][0]["cost_eur"] = round(
                     energy_added * DEFAULT_TARIFF_EUR, 2
                 )
+            should_update_snapshot = True
+        elif (soc - prev.get("battery", soc)) >= 2:
+            bat_gain = soc - prev.get("battery", soc)
+            kwh_est = round(max(energy_added, bat_gain * 0.60), 2)
+            data["charges"].insert(
+                0,
+                {
+                    "date": now_iso,
+                    "status": "Complete",
+                    "start_soc": prev.get("battery"),
+                    "end_soc": soc,
+                    "energy_added_kwh": kwh_est,
+                    "tariff": "Maison",
+                    "cost_eur": round(kwh_est * DEFAULT_TARIFF_EUR, 2),
+                },
+            )
+            print(f"Recharge détectée par hausse batterie : +{bat_gain}% ({kwh_est} kWh)")
             should_update_snapshot = True
         elif is_parked and is_locked:
             should_update_snapshot = True
