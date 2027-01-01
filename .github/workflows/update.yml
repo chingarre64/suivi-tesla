@@ -2,6 +2,8 @@ name: Synchronisation Tesla Model Y
 
 on:
   workflow_dispatch:
+  schedule:
+    - cron: "*/30 * * * *"
 
 permissions:
   contents: write
