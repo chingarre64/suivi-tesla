@@ -10,6 +10,7 @@ TOKEN_URL = "https://fleet-auth.prd.vn.cloud.tesla.com/oauth2/v3/token"
 TOKEN_FILE = "token.json"
 DATA_FILE = "data.json"
 DEFAULT_TARIFF_EUR = 0.20
+WAKE_INTERVAL_SECONDS = 2 * 3600  # Réveille la voiture au max toutes les 2h si elle dort
 
 
 def post_form(url, payload):
@@ -18,6 +19,20 @@ def post_form(url, payload):
         url,
         data=data,
         headers={"Content-Type": "application/x-www-form-urlencoded"},
+        method="POST",
+    )
+    with urllib.request.urlopen(req, timeout=30) as resp:
+        return json.loads(resp.read().decode("utf-8"))
+
+
+def post_json(url, token):
+    req = urllib.request.Request(
+        url,
+        data=b"{}",
+        headers={
+            "Authorization": f"Bearer {token}",
+            "Content-Type": "application/json",
+        },
         method="POST",
     )
     with urllib.request.urlopen(req, timeout=30) as resp:
@@ -77,6 +92,32 @@ def get_tokens():
     return tokens["access_token"]
 
 
+def wake_up_vehicle(vid, access_token):
+    print("Envoi de la commande wake_up au véhicule...")
+    try:
+        res = post_json(f"{API_BASE}/api/1/vehicles/{vid}/wake_up", access_token)
+        state = res.get("response", {}).get("state", "asleep")
+        if state == "online":
+            return state
+    except Exception as e:
+        print(f"Erreur wake_up : {e}")
+        return "asleep"
+
+    # Attend jusqu'à 45 secondes que le véhicule passe en ligne
+    for attempt in range(9):
+        time.sleep(5)
+        try:
+            vehicles = get_json(f"{API_BASE}/api/1/vehicles", access_token).get("response", [])
+            if vehicles:
+                state = vehicles[0].get("state", "asleep")
+                print(f"Attente réveil ({attempt + 1}/9) : {state}")
+                if state == "online":
+                    return state
+        except Exception as e:
+            print(f"Erreur vérification état : {e}")
+    return "asleep"
+
+
 def get_city_name(lat, lon):
     if lat is None or lon is None:
         return "Position inconnue"
@@ -124,6 +165,7 @@ def load_data():
         "trips": [],
         "charges": [],
         "last_snapshot": None,
+        "last_online_at": 0,
     }
 
 
@@ -137,9 +179,16 @@ def main():
     vid = v["id"]
     state = v.get("state", "asleep")
     data = load_data()
+    now_ts = time.time()
     now_iso = datetime.utcnow().strftime("%Y-%m-%dT%H:%M:%SZ")
     data["updated_at"] = now_iso
     data["vehicle"]["name"] = v.get("display_name") or "Model Y"
+
+    # Si le véhicule dort et que la dernière vraie lecture date de plus de 2h, on le réveille
+    last_online_at = data.get("last_online_at", 0)
+    if state != "online" and (now_ts - last_online_at) >= WAKE_INTERVAL_SECONDS:
+        state = wake_up_vehicle(vid, access_token)
+
     data["vehicle"]["state"] = state
 
     if state != "online":
@@ -165,6 +214,7 @@ def main():
     is_parked = drive.get("shift_state") in (None, "P")
     is_locked = vstate.get("locked", False)
 
+    data["last_online_at"] = now_ts
     data["vehicle"]["battery"] = soc
     data["vehicle"]["odometer"] = odo_km
     data["vehicle"]["battery_level"] = soc
