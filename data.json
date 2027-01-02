@@ -1,5 +1,5 @@
 {
-  "updated_at": "2027-01-02T10:18:34Z",
+  "updated_at": "2027-01-02T13:29:19Z",
   "vehicle": {
     "display_name": "Tesla Model Y",
     "state": "online",
@@ -484,11 +484,11 @@
     }
   ],
   "last_snapshot": {
-    "timestamp": "2027-01-02T10:18:34Z",
+    "timestamp": "2027-01-02T13:29:19Z",
     "odometer": 1195.4,
     "battery": 32,
     "lat": 43.393666,
     "lon": -0.527497
   },
-  "last_online_at": 1798885114.7946465
+  "last_online_at": 1798896559.421819
 }
